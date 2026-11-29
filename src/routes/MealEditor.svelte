@@ -15,15 +15,17 @@
   import Spinner from '../components/ui/Spinner.svelte';
   import UnitPicker from '../components/ui/UnitPicker.svelte';
   import ImageCropper from '../components/ui/ImageCropper.svelte';
-  import { scaleFactor as _unitScaleFactor, amountAndUnit } from '../lib/units.js';
+  import MealMacroRing from '../components/foods/MealMacroRing.svelte';
+  import { scaleFactor as _unitScaleFactor, amountAndUnit, unitToGrams } from '../lib/units.js';
   import { costOf, sumCost } from '../lib/price.js';
   import { showSuccess, showError } from '../stores/toast.js';
   import { editorState, clearMealEditorState } from '../stores/editorState.js';
-  import { Nutrition, NUTRIMENTS } from '../lib/nutrition.js';
+  import { Nutrition, NUTRIMENTS, gPer100kcal } from '../lib/nutrition.js';
   import { foodsShowNotes, cropPhotos, visibleNutriments, nutrimentsOrder, energyUnit, foodsSort, mealsSort, recipesSort, offEnabled, usdaEnabled, usdaApiKey } from '../stores/settings.js';
   import { fitImageDataUrl } from '../lib/image-fit.js';
   import { draftKey as _mkDraftKey, loadDraft, loadDraftImg, clearDraft, makeDebouncedPersist, sweepDrafts } from '../lib/editor-draft.js';
-  import { decimalInput, parseDecimal } from '../lib/decimal-input.js';
+  import { decimalInput, parseDecimal } from '../lib/decimal-input.js';
+
   import { foldText } from '../lib/search-text.js';
 
 
@@ -796,6 +798,27 @@
   let showAllNutrients = false;
   $: totals = Nutrition.sum((meal.items||[]).map(i => Nutrition.calculate(i)));
 
+  // Per-row fullness: the item's mass in grams against its own kcal. Units
+  // that can't reach grams (piece, cup) stay blank rather than pretending
+  // 1 piece = 1 g; the share bar needs no unit at all, only the row's kcal
+  // against the meal total (user 2026-11-29).
+  function itemGrams(item) {
+    const portion = Number(item?.portion) || 0;
+    const qty = Number(item?.quantity) || 1;
+    const factor = unitToGrams(item?.unit || 'g');
+    if (factor == null || !(portion > 0)) return null;
+    return portion * factor * qty;
+  }
+  function itemRatio(item) {
+    return gPer100kcal(itemGrams(item), Nutrition.calculate(item).calories);
+  }
+  function itemShare(item) {
+    const cal = Number(Nutrition.calculate(item).calories) || 0;
+    const total = Number(totals?.calories) || 0;
+    if (!(cal > 0) || !(total > 0)) return 0;
+    return Math.max(2, Math.min(100, (cal / total) * 100));
+  }
+
   // Money shown the Swedish way (comma), same as the food editor.
   const _sek = (n, digits = 2) => Number(n).toFixed(digits).replace(".", ",");
 
@@ -1214,6 +1237,8 @@
           on:pointercancel={onDragPointerUp}>
           {#each meal.items as item, i}
             {@const _ingEnergy = Nutrition.displayEnergy(Nutrition.calculate(item).calories || 0, $energyUnit)}
+            {@const _ingRatio = itemRatio(item)}
+            {@const _ingShare = itemShare(item)}
             <div class="ingredient-row"
               class:drag-over={dragOver === i && dragFrom !== null && dragFrom !== i}
               class:dragging={dragFrom === i}>
@@ -1234,7 +1259,11 @@
                 <span class="ingredient-name">{item.name}</span>
                 <span class="text-3" style="font-size:12px">{item.portion} {item.unit}</span>
               </div>
-              <span class="text-3 text-sm">{_ingEnergy.value.toLocaleString()} {_ingEnergy.unit}</span>
+              <div class="ing-kcal" title={$_('meal_editor.kcal_share_hint', { values: { pct: Math.round(_ingShare) } })}>
+                <span class="text-3 text-sm ing-kcal-val">{_ingEnergy.value.toLocaleString()} {_ingEnergy.unit}</span>
+                <span class="ing-kcal-ratio">{_ingRatio == null ? '' : `${String(_ingRatio).replace('.', ',')} g/100kcal`}</span>
+                <span class="ing-kcal-bar"><span class="ing-kcal-fill" style="width:{_ingShare}%"></span></span>
+              </div>
               <button class="btn-icon btn-sm" on:click={() => openEditIngredient(i)}
                 style="color:var(--text-3)" title="Edit ingredient">
                 <span class="material-symbols-rounded" style="font-size:18px">edit</span>
@@ -1262,6 +1291,8 @@
     {#if meal.items.length > 0}
       <div class="card editor-card">
         <div class="editor-card-title">{$_('meal_editor.card_nutrition_totals')}</div>
+        <MealMacroRing calories={totals.calories || 0} proteins={totals.proteins || 0}
+          carbohydrates={totals.carbohydrates || 0} fat={totals.fat || 0} />
         {#each _orderedNutriments.filter(n => (showAllNutrients ? true : _isVisibleByDefault(n)) && totals[n.id]) as n}
           {@const _kjMode = n.id === 'calories' && $energyUnit === 'kJ'}
           <div style="display:flex;justify-content:space-between;padding:4px 0">
@@ -1732,6 +1763,20 @@
   }
   .ing-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ingredient-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* One cell per ingredient: kcal, then the g/100kcal multiple, then the
+     share bar against the meal total. The bar is 4px and reads even when
+     the number is hidden by a phone's narrow column. */
+  .ing-kcal {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+    min-width: 68px; flex-shrink: 0;
+  }
+  .ing-kcal-val { line-height: 1.2; }
+  .ing-kcal-ratio { font-size: 10px; color: var(--text-3); line-height: 1.2; }
+  .ing-kcal-bar {
+    width: 58px; height: 4px; border-radius: 2px;
+    background: var(--surface-3); overflow: hidden;
+  }
+  .ing-kcal-fill { display: block; height: 100%; background: var(--macro-calories); border-radius: 2px; }
   .btn-sm { width: 32px; height: 32px; }
 
   /* Ingredient picker overlay */

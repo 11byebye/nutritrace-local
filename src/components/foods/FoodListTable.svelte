@@ -16,7 +16,7 @@
    * rather than a number that pretends 1 ml = 1 g.
    */
   import { _ } from 'svelte-i18n';
-  import { Nutrition } from '../../lib/nutrition.js';
+  import { Nutrition, gPer100kcal } from '../../lib/nutrition.js';
   import { energyUnit, foodsSort } from '../../stores/settings.js';
 
   export let foods = [];
@@ -164,6 +164,7 @@
   const COLUMNS = [
     { key: 'name', label: 'foods.list.name', align: 'left' },
     { key: 'calories', label: 'foods.list.kcal', align: 'right' },
+    { key: 'kcal_ratio', label: 'foods.list.g_100kcal', align: 'right' },
     { key: 'proteins', label: 'foods.list.protein', align: 'right' },
     { key: 'carbohydrates', label: 'foods.list.carbs', align: 'right' },
     { key: 'fat', label: 'foods.list.fat', align: 'right' },
@@ -229,6 +230,19 @@
     return String(Math.floor(n));
   }
 
+  /** g/100kcal on the 100 basis this table already uses: 100 g against the
+   *  row's per-100 kcal. Non-mass units and missing kcal stay blank
+   *  (Nutrition.gPer100kcal returns null), never a confident zero. */
+  function kcalRatio(food) {
+    return gPer100kcal(100, per100(food, 'calories'));
+  }
+
+  // One decimal like the other ratio columns; blank when there is no ratio.
+  function ratio1(value) {
+    if (value == null) return '';
+    return Number(value).toFixed(1).replace('.', ',');
+  }
+
   // Money in the per-100 column is one decimal (user 2026-11-20); the pack
   // price column was dropped 2026-11-22, so this is the only money column.
   function money1(value) {
@@ -250,6 +264,7 @@
     if (key === 'package_g') return Number(food.package_weight_g) || -1;
     if (key === 'price_100') return price100(food) ?? -1;
     if (key === 'protein_sek') return kronorPerGramProtein(food) ?? -1;
+    if (key === 'kcal_ratio') return kcalRatio(food) ?? -1;
     return per100(food, key) ?? -1;
   }
 
@@ -347,6 +362,7 @@
               {/if}
             </td>
             <td class="col-calories right">{_energy ? _energy.value.toLocaleString() : ''}</td>
+            <td class="col-kcal_ratio right">{ratio1(kcalRatio(food))}</td>
             <td class="col-proteins right">{macroGrams(per100(food, 'proteins'))}</td>
             <td class="col-carbohydrates right">{macroGrams(per100(food, 'carbohydrates'))}</td>
             <td class="col-fat right">{macroGrams(per100(food, 'fat'))}</td>
@@ -490,5 +506,8 @@
   .cell-name { display: flex; align-items: center; gap: 4px; color: var(--text-1); }
   .cell-brand { display: block; font-size: 11px; color: var(--text-3); }
   .col-package_g { color: var(--text-2); white-space: nowrap; }
+  /* Fullness-per-calorie column: the number is a comparison, not a fact
+     worth shouting, so it sits a step back from the kcal column. */
+  .col-kcal_ratio { color: var(--text-2); }
   .fav { font-size: 13px; color: var(--accent); }
 </style>

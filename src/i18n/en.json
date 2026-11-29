@@ -883,6 +883,7 @@
       "name": "Name",
       "basis": "Basis",
       "kcal": "kcal",
+      "g_100kcal": "g/100kcal",
       "protein": "PRO",
       "carbs": "CAR",
       "sugars": "Sugar",
@@ -1489,6 +1490,7 @@
     "card_notes": "Notes",
     "card_nutrition_totals": "Nutrition Totals",
     "add_ingredient": "Add Ingredient",
+    "kcal_share_hint": "About {pct}% of this meal's kcal",
     "save_changes": "Save Changes",
     "ct_refresh": {
       "headline": "CookTrace has newer content",
