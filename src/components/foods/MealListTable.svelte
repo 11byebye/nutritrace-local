@@ -39,9 +39,9 @@
 
   const COLUMNS = [
     { key: 'name', label: 'foods.list.name', align: 'left' },
+    { key: 'kcal_100g', label: 'foods.list.kcal_100g', align: 'right' },
     { key: 'weight', label: 'foods.list.weight', align: 'right' },
     { key: 'calories', label: 'foods.list.kcal', align: 'right' },
-    { key: 'kcal_100g', label: 'foods.list.kcal_100g', align: 'right' },
     { key: 'proteins', label: 'foods.list.protein', align: 'right' },
     { key: 'carbohydrates', label: 'foods.list.carbs', align: 'right' },
     { key: 'fat', label: 'foods.list.fat', align: 'right' },
@@ -101,14 +101,22 @@
     return kcalPer100g(r.totalGrams / servings, r.calories);
   }
 
-  // Rows rank against the densest one on screen, so the column of bars is a
-  // comparison between the visible meals, not an absolute scale.
-  $: _maxDensity = rows.reduce((m, row) => Math.max(m, kcalPer100gRow(row.r) ?? 0), 0);
-  function densityBar(r) {
-    const v = kcalPer100gRow(r);
-    if (v == null || !(_maxDensity > 0)) return 0;
-    return Math.max(2, Math.min(100, (v / _maxDensity) * 100));
+  // Rows rank against the biggest value in their own column on screen, so a
+  // column of bars compares the visible meals, not an absolute scale.
+  function columnMax(key) {
+    return rows.reduce((m, row) => {
+      const raw = key === 'kcal_100g' ? kcalPer100gRow(row.r) : Number(row.r?.[key]);
+      return Math.max(m, Number.isFinite(raw) ? raw : 0);
+    }, 0);
   }
+  function barPct(value, max) {
+    if (!(Number(value) > 0) || !(max > 0)) return 0;
+    return Math.max(1, Math.min(100, (value / max) * 100));
+  }
+  $: _maxDensity = columnMax('kcal_100g');
+  $: _maxPro  = columnMax('proteins');
+  $: _maxCarb = columnMax('carbohydrates');
+  $: _maxFat  = columnMax('fat');
 
   function ratio1(value) {
     if (value == null) return '';
@@ -194,17 +202,32 @@
                 <span class="cell-brand">by {food._shared_by}</span>
               {/if}
             </td>
-            <td class="col-weight right">{grams(r.totalGrams)}</td>
-            <td class="col-calories right">{_energy ? `${_energy.value.toLocaleString()} ${_energy.unit}` : ''}</td>
-            <td class="col-kcal_100g right kcal-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if kcalPer100gRow(r) != null}
-                <span class="kcal-fill" style="width:{densityBar(r)}%"></span>
-                <span class="kcal-num">{ratio1(kcalPer100gRow(r))}</span>
+            <td class="col-kcal_100g right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if kcalPer100gRow(r) > 0}
+                <span class="bar-fill" style="width:{barPct(kcalPer100gRow(r), _maxDensity)}%;--bar-color:var(--macro-calories)"></span>
+                <span class="bar-val">{ratio1(kcalPer100gRow(r))}</span>
               {/if}
             </td>
-            <td class="col-proteins right">{macroGrams(r.proteins)}</td>
-            <td class="col-carbohydrates right">{macroGrams(r.carbohydrates)}</td>
-            <td class="col-fat right">{macroGrams(r.fat)}</td>
+            <td class="col-weight right">{grams(r.totalGrams)}</td>
+            <td class="col-calories right">{_energy ? `${_energy.value.toLocaleString()} ${_energy.unit}` : ''}</td>
+            <td class="col-proteins right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if r.proteins > 0}
+                <span class="bar-fill" style="width:{barPct(r.proteins, _maxPro)}%;--bar-color:var(--macro-protein)"></span>
+              {/if}
+              <span class="bar-val">{macroGrams(r.proteins)}</span>
+            </td>
+            <td class="col-carbohydrates right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if r.carbohydrates > 0}
+                <span class="bar-fill" style="width:{barPct(r.carbohydrates, _maxCarb)}%;--bar-color:var(--macro-carbs)"></span>
+              {/if}
+              <span class="bar-val">{macroGrams(r.carbohydrates)}</span>
+            </td>
+            <td class="col-fat right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if r.fat > 0}
+                <span class="bar-fill" style="width:{barPct(r.fat, _maxFat)}%;--bar-color:var(--macro-fat)"></span>
+              {/if}
+              <span class="bar-val">{macroGrams(r.fat)}</span>
+            </td>
             <td class="col-price right" title={r.partial ? $_('foods.list.partial_note') : null}>{priceCell(r.totalCost, r.partial)}</td>
             <td class="col-protein_sek right" title={r.partial ? $_('foods.list.partial_note') : null}>{sekPerProtein(r)}</td>
           </tr>
@@ -299,17 +322,17 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  /* kcal/100 g cell: the ranking bar is the cell background, full height,
-     right-anchored so it grows leftwards under the number. Same tint as the
-     Foods table so the two columns read as one control. */
-  td.kcal-td { position: relative; overflow: hidden; }
-  .kcal-fill {
-    position: absolute; top: 0; bottom: 0; right: 0;
-    background: color-mix(in srgb, var(--macro-calories) 34%, transparent);
-    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--macro-calories) 85%, transparent);
+  /* Ranking bars: full-height cell background, left-anchored so it grows to
+     the right under the number, tinted with its own column's macro colour.
+     Same treatment as the Foods table so the two read as one control. */
+  td.bar-td { position: relative; overflow: hidden; }
+  .bar-fill {
+    position: absolute; top: 0; bottom: 0; left: 0;
+    background: color-mix(in srgb, var(--bar-color) 34%, transparent);
+    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--bar-color) 85%, transparent);
     pointer-events: none;
   }
-  .kcal-num { position: relative; }
+  .bar-val { position: relative; }
   .col-name { min-width: 190px; }
   /* Phone: the table scrolls sideways with the name pinned, so a row keeps
      its identity while the numbers slide. */

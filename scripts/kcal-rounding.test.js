@@ -60,9 +60,12 @@ test('Week strip day totals step by 10', () => {
 test('Foods table floors macros and keeps one decimal on money columns', () => {
   const foods = read('src/components/foods/FoodListTable.svelte');
   assert.match(foods, /Math\.floor\(n\)/, 'macro grams not floored');
-  assert.match(foods, /macroGrams\(per100\(food, 'proteins'\)\)/);
-  assert.match(foods, /macroGrams\(per100\(food, 'carbohydrates'\)\)/);
-  assert.match(foods, /macroGrams\(per100\(food, 'fat'\)\)/);
+  // 2026-11-29: the cells read the per-100 values once (`_pro`/`_carb`/
+  // `_fat`) so the same number can also size the column's ranking bar.
+  assert.match(foods, /macroGrams\(_pro\)/);
+  assert.match(foods, /macroGrams\(_carb\)/);
+  assert.match(foods, /macroGrams\(_fat\)/);
+  assert.match(foods, /\{@const _pro = per100\(food, 'proteins'\)\}/);
   assert.match(foods, /money1\(price100\(food\)\)/, 'SEK/100 g not one decimal');
   assert.match(foods, /toFixed\(1\)\.replace\('\.', ','\)/, 'one-decimal formatter missing');
   // SEK per gram of protein, the inverse of the old P/SEK cell (2026-11-20).

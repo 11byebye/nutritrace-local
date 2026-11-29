@@ -229,18 +229,22 @@
     return String(Math.floor(n));
   }
 
-  /** Bar width for the kcal cell: the visible list's densest food fills the
-   *  track, so the column reads as a ranking between the rows on screen
-   *  (user 2026-11-29). This table's kcal column is already kcal per 100 g,
-   *  which is why the ratio lives here instead of in a second column that
-   *  would print the same number twice. Rows without a mass basis keep an
-   *  empty cell. */
-  $: _maxKcal = sorted.reduce((m, f) => Math.max(m, per100(f, 'calories') ?? 0), 0);
-  function kcalBar(food) {
-    const v = per100(food, 'calories');
-    if (v == null || !(_maxKcal > 0)) return 0;
-    return Math.max(2, Math.min(100, (v / _maxKcal) * 100));
+  /** Bars rank a cell against the biggest value in its own column on the
+   *  visible list, so each column compares the rows on screen (user
+   *  2026-11-29: "make same kind of bars for the protein, carbs, fat
+   *  columns"). Half a percent floor keeps a real row visible; a missing
+   *  value draws nothing. */
+  function columnMax(key) {
+    return sorted.reduce((m, f) => Math.max(m, per100(f, key) ?? 0), 0);
   }
+  function barPct(value, max) {
+    if (!(Number(value) > 0) || !(max > 0)) return 0;
+    return Math.max(1, Math.min(100, (value / max) * 100));
+  }
+  $: _maxKcal = columnMax('calories');
+  $: _maxPro  = columnMax('proteins');
+  $: _maxCarb = columnMax('carbohydrates');
+  $: _maxFat  = columnMax('fat');
 
   // Money in the per-100 column is one decimal (user 2026-11-20); the pack
   // price column was dropped 2026-11-22, so this is the only money column.
@@ -342,6 +346,9 @@
         {/if}
         {#each sorted as food (food.id)}
           {@const _kcal = per100(food, 'calories')}
+          {@const _pro = per100(food, 'proteins')}
+          {@const _carb = per100(food, 'carbohydrates')}
+          {@const _fat = per100(food, 'fat')}
           {@const _energy = _kcal == null ? null : Nutrition.displayEnergy(_kcal, $energyUnit)}
           {@const _marked = manageMode ? (food.id != null && manageSelected.has(food.id)) : selectedFoods.has(food)}
           <tr class="food-row" class:marked={_marked} tabindex="0"
@@ -359,15 +366,30 @@
                 </span>
               {/if}
             </td>
-            <td class="col-calories right kcal-td" title={$_('foods.list.kcal_bar_hint')}>
+            <td class="col-calories right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if _energy}
-                <span class="kcal-fill" style="width:{kcalBar(food)}%"></span>
-                <span class="kcal-num">{_energy.value.toLocaleString()}</span>
+                <span class="bar-fill" style="width:{barPct(_kcal, _maxKcal)}%;--bar-color:var(--macro-calories)"></span>
+                <span class="bar-val">{_energy.value.toLocaleString()}</span>
               {/if}
             </td>
-            <td class="col-proteins right">{macroGrams(per100(food, 'proteins'))}</td>
-            <td class="col-carbohydrates right">{macroGrams(per100(food, 'carbohydrates'))}</td>
-            <td class="col-fat right">{macroGrams(per100(food, 'fat'))}</td>
+            <td class="col-proteins right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if _pro > 0}
+                <span class="bar-fill" style="width:{barPct(_pro, _maxPro)}%;--bar-color:var(--macro-protein)"></span>
+              {/if}
+              <span class="bar-val">{macroGrams(_pro)}</span>
+            </td>
+            <td class="col-carbohydrates right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if _carb > 0}
+                <span class="bar-fill" style="width:{barPct(_carb, _maxCarb)}%;--bar-color:var(--macro-carbs)"></span>
+              {/if}
+              <span class="bar-val">{macroGrams(_carb)}</span>
+            </td>
+            <td class="col-fat right bar-td" title={$_('foods.list.kcal_bar_hint')}>
+              {#if _fat > 0}
+                <span class="bar-fill" style="width:{barPct(_fat, _maxFat)}%;--bar-color:var(--macro-fat)"></span>
+              {/if}
+              <span class="bar-val">{macroGrams(_fat)}</span>
+            </td>
             <td class="col-package_g right">{food.package_weight_g ? `${num(food.package_weight_g, 0)} g` : ''}</td>
             <td class="col-price_100 right">{money1(price100(food))}</td>
             <td class="col-protein_sek right">{kronorPerProtein(kronorPerGramProtein(food))}</td>
@@ -508,20 +530,20 @@
   .cell-name { display: flex; align-items: center; gap: 4px; color: var(--text-1); }
   .cell-brand { display: block; font-size: 11px; color: var(--text-3); }
   .col-package_g { color: var(--text-2); white-space: nowrap; }
-  /* kcal cell with its ranking bar: the fill is the cell's own background,
-     full height and growing leftwards from the right edge, so a column of
-     rows reads densest-first at a glance. The tint is mixed against the
-     page rather than laid on opaque: on the dark theme a solid mint block
-     behind the number would fight the text, at ~a quarter it reads as a
-     bar and leaves the digits clean (user 2026-11-29: "make bars full
-     height, so that it is background for the text in cell"). */
-  td.kcal-td { position: relative; overflow: hidden; }
-  .kcal-fill {
-    position: absolute; top: 0; bottom: 0; right: 0;
-    background: color-mix(in srgb, var(--macro-calories) 34%, transparent);
-    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--macro-calories) 85%, transparent);
+  /* Ranking bars: the fill is the cell's own background, full height and
+     growing leftwards-to-rightwards from the left edge, so a column of rows
+     reads densest-first at a glance (user 2026-11-29: "make the bars align
+     left and build to the right"). Each column is tinted with its own macro
+     colour and mixed against the page, not laid on opaque: on the dark theme
+     a solid block behind the number would fight the text, at ~a third it
+     reads as a bar and leaves the digits clean. */
+  td.bar-td { position: relative; overflow: hidden; }
+  .bar-fill {
+    position: absolute; top: 0; bottom: 0; left: 0;
+    background: color-mix(in srgb, var(--bar-color) 34%, transparent);
+    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--bar-color) 85%, transparent);
     pointer-events: none;
   }
-  .kcal-num { position: relative; }
+  .bar-val { position: relative; }
   .fav { font-size: 13px; color: var(--accent); }
 </style>
