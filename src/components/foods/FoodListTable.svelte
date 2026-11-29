@@ -359,12 +359,10 @@
                 </span>
               {/if}
             </td>
-            <td class="col-calories right">
+            <td class="col-calories right kcal-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if _energy}
-                <span class="kcal-cell" title={$_('foods.list.kcal_bar_hint')}>
-                  <span class="kcal-num">{_energy.value.toLocaleString()}</span>
-                  <span class="kcal-bar"><span class="kcal-bar-fill" style="width:{kcalBar(food)}%"></span></span>
-                </span>
+                <span class="kcal-fill" style="width:{kcalBar(food)}%"></span>
+                <span class="kcal-num">{_energy.value.toLocaleString()}</span>
               {/if}
             </td>
             <td class="col-proteins right">{macroGrams(per100(food, 'proteins'))}</td>
@@ -510,13 +508,20 @@
   .cell-name { display: flex; align-items: center; gap: 4px; color: var(--text-1); }
   .cell-brand { display: block; font-size: 11px; color: var(--text-3); }
   .col-package_g { color: var(--text-2); white-space: nowrap; }
-  /* kcal cell with its ranking bar: number first, thin track under it, so a
-     column of rows reads densest-first at a glance. */
-  .kcal-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-  .kcal-bar {
-    width: 46px; height: 3px; border-radius: 2px;
-    background: var(--surface-3); overflow: hidden;
+  /* kcal cell with its ranking bar: the fill is the cell's own background,
+     full height and growing leftwards from the right edge, so a column of
+     rows reads densest-first at a glance. The tint is mixed against the
+     page rather than laid on opaque: on the dark theme a solid mint block
+     behind the number would fight the text, at ~a quarter it reads as a
+     bar and leaves the digits clean (user 2026-11-29: "make bars full
+     height, so that it is background for the text in cell"). */
+  td.kcal-td { position: relative; overflow: hidden; }
+  .kcal-fill {
+    position: absolute; top: 0; bottom: 0; right: 0;
+    background: color-mix(in srgb, var(--macro-calories) 34%, transparent);
+    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--macro-calories) 85%, transparent);
+    pointer-events: none;
   }
-  .kcal-bar-fill { display: block; height: 100%; background: var(--macro-calories); border-radius: 2px; }
+  .kcal-num { position: relative; }
   .fav { font-size: 13px; color: var(--accent); }
 </style>

@@ -196,12 +196,10 @@
             </td>
             <td class="col-weight right">{grams(r.totalGrams)}</td>
             <td class="col-calories right">{_energy ? `${_energy.value.toLocaleString()} ${_energy.unit}` : ''}</td>
-            <td class="col-kcal_100g right">
+            <td class="col-kcal_100g right kcal-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if kcalPer100gRow(r) != null}
-                <span class="kcal-cell" title={$_('foods.list.kcal_bar_hint')}>
-                  <span class="kcal-num">{ratio1(kcalPer100gRow(r))}</span>
-                  <span class="kcal-bar"><span class="kcal-bar-fill" style="width:{densityBar(r)}%"></span></span>
-                </span>
+                <span class="kcal-fill" style="width:{densityBar(r)}%"></span>
+                <span class="kcal-num">{ratio1(kcalPer100gRow(r))}</span>
               {/if}
             </td>
             <td class="col-proteins right">{macroGrams(r.proteins)}</td>
@@ -301,13 +299,17 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  /* kcal/100 g cell: number first, ranking bar under it. */
-  .kcal-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-  .kcal-bar {
-    width: 46px; height: 3px; border-radius: 2px;
-    background: var(--surface-3); overflow: hidden;
+  /* kcal/100 g cell: the ranking bar is the cell background, full height,
+     right-anchored so it grows leftwards under the number. Same tint as the
+     Foods table so the two columns read as one control. */
+  td.kcal-td { position: relative; overflow: hidden; }
+  .kcal-fill {
+    position: absolute; top: 0; bottom: 0; right: 0;
+    background: color-mix(in srgb, var(--macro-calories) 34%, transparent);
+    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--macro-calories) 85%, transparent);
+    pointer-events: none;
   }
-  .kcal-bar-fill { display: block; height: 100%; background: var(--macro-calories); border-radius: 2px; }
+  .kcal-num { position: relative; }
   .col-name { min-width: 190px; }
   /* Phone: the table scrolls sideways with the name pinned, so a row keeps
      its identity while the numbers slide. */

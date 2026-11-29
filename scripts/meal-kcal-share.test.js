@@ -50,8 +50,10 @@ test('Foods table: the kcal cell carries the ranking bar, no duplicate column', 
   assert.doesNotMatch(src, /g_100kcal|kcal_ratio/, 'the duplicate ratio column must stay gone');
   assert.match(src, /\$: _maxKcal = sorted\.reduce/, 'bar scale missing');
   assert.match(src, /function kcalBar\(food\)/, 'bar helper missing');
-  assert.match(src, /class="kcal-bar-fill" style="width:\{kcalBar\(food\)\}%"/, 'cell bar missing');
+  assert.match(src, /class="kcal-fill" style="width:\{kcalBar\(food\)\}%"/, 'cell fill missing');
   assert.match(src, /kcal-num">\{_energy\.value\.toLocaleString\(\)\}/, 'the existing kcal value must stay');
+  assert.match(src, /td\.kcal-td \{ position: relative/, 'the fill must be the cell background');
+  assert.match(src, /\.kcal-fill \{[^}]*top: 0; bottom: 0/, 'the fill must span the cell height');
 });
 
 test('Meals table: a sortable kcal/100 g column with its own bar', () => {
@@ -60,7 +62,8 @@ test('Meals table: a sortable kcal/100 g column with its own bar', () => {
   assert.match(src, /kcalPer100g\(r\.totalGrams \/ servings, r\.calories\)/, 'density must use per-serving grams');
   assert.match(src, /if \(key === 'kcal_100g'\) return kcalPer100gRow\(row\.r\) \?\? -1/, 'column is not sortable');
   assert.match(src, /\$: _maxDensity = rows\.reduce/, 'bar scale missing');
-  assert.match(src, /style="width:\{densityBar\(r\)\}%"/, 'cell bar missing');
+  assert.match(src, /class="kcal-fill" style="width:\{densityBar\(r\)\}%"/, 'cell fill missing');
+  assert.match(src, /td\.kcal-td \{ position: relative/, 'the fill must be the cell background');
 });
 
 test('Meal editor: each row prints kcal/100 g and keeps the share bar', () => {
