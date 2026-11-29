@@ -883,7 +883,7 @@
       "name": "Name",
       "basis": "Basis",
       "kcal": "kcal",
-      "kcal_100g": "kcal/100g",
+      "kcal_100g": "kcal",
       "kcal_bar_hint": "Bar ranks this row against the others on screen",
       "protein": "PRO",
       "carbs": "CAR",

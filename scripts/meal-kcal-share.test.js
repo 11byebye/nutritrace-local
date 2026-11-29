@@ -113,7 +113,7 @@ test('Meal editor: the macro ring is mounted in the nutrition card', () => {
 
 test('i18n: the column label and bar title exist in English', () => {
   const en = JSON.parse(read('src/i18n/en.json')).foods.list;
-  assert.equal(en.kcal_100g, 'kcal/100g');
+  assert.equal(en.kcal_100g, 'kcal');
   assert.ok(en.kcal_bar_hint, 'bar title missing');
   assert.equal(en.g_100kcal, undefined, 'the old direction must be gone');
 });
