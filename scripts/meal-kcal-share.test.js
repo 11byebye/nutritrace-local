@@ -58,10 +58,10 @@ test('Foods table: every number column carries its own ranking bar', () => {
   assert.match(src, /\$: _maxPro  = sorted\.reduce/, 'protein scale missing');
   assert.match(src, /\$: _maxCarb = sorted\.reduce/, 'carb scale missing');
   assert.match(src, /\$: _maxFat  = sorted\.reduce/, 'fat scale missing');
-  assert.match(src, /width:\{barPct\(_kcal, _maxKcal\)\}%;--bar-color:var\(--macro-calories\)/, 'kcal fill missing');
-  assert.match(src, /width:\{barPct\(_pro, _maxPro\)\}%;--bar-color:var\(--macro-protein\)/, 'protein fill missing');
-  assert.match(src, /width:\{barPct\(_carb, _maxCarb\)\}%;--bar-color:var\(--macro-carbs\)/, 'carb fill missing');
-  assert.match(src, /width:\{barPct\(_fat, _maxFat\)\}%;--bar-color:var\(--macro-fat\)/, 'fat fill missing');
+  assert.match(src, /width:\{barPct\(_kcal, _maxKcal\)\}%;--bar-color:var\(--bar-calories\)/, 'kcal fill missing');
+  assert.match(src, /width:\{barPct\(_pro, _maxPro\)\}%;--bar-color:var\(--bar-protein\)/, 'protein fill missing');
+  assert.match(src, /width:\{barPct\(_carb, _maxCarb\)\}%;--bar-color:var\(--bar-carbs\)/, 'carb fill missing');
+  assert.match(src, /width:\{barPct\(_fat, _maxFat\)\}%;--bar-color:var\(--bar-fat\)/, 'fat fill missing');
   assert.match(src, /td\.bar-td \{ position: relative/, 'the fill must be the cell background');
   assert.match(src, /\.bar-fill \{[^}]*top: 0; bottom: 0; left: 0/, 'bars must align left and build right');
 });
@@ -75,10 +75,10 @@ test('Meals table: kcal/100 g sits right after the name, with its bars', () => {
   assert.match(src, /if \(key === 'kcal_100g'\) return kcalPer100gRow\(row\.r\) \?\? -1/, 'column is not sortable');
   assert.match(src, /\$: _maxDensity = rows\.reduce/, 'density scale missing');
   assert.match(src, /\$: _maxPro  = rows\.reduce/, 'protein scale missing');
-  assert.match(src, /width:\{barPct\(kcalPer100gRow\(r\), _maxDensity\)\}%;--bar-color:var\(--macro-calories\)/, 'density fill missing');
-  assert.match(src, /width:\{barPct\(r\.proteins, _maxPro\)\}%;--bar-color:var\(--macro-protein\)/, 'protein fill missing');
-  assert.match(src, /width:\{barPct\(r\.carbohydrates, _maxCarb\)\}%;--bar-color:var\(--macro-carbs\)/, 'carb fill missing');
-  assert.match(src, /width:\{barPct\(r\.fat, _maxFat\)\}%;--bar-color:var\(--macro-fat\)/, 'fat fill missing');
+  assert.match(src, /width:\{barPct\(kcalPer100gRow\(r\), _maxDensity\)\}%;--bar-color:var\(--bar-calories\)/, 'density fill missing');
+  assert.match(src, /width:\{barPct\(r\.proteins, _maxPro\)\}%;--bar-color:var\(--bar-protein\)/, 'protein fill missing');
+  assert.match(src, /width:\{barPct\(r\.carbohydrates, _maxCarb\)\}%;--bar-color:var\(--bar-carbs\)/, 'carb fill missing');
+  assert.match(src, /width:\{barPct\(r\.fat, _maxFat\)\}%;--bar-color:var\(--bar-fat\)/, 'fat fill missing');
   assert.match(src, /td\.bar-td \{ position: relative/, 'the fill must be the cell background');
 });
 

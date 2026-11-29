@@ -1778,7 +1778,7 @@
     width: 58px; height: 4px; border-radius: 2px;
     background: var(--surface-3); overflow: hidden;
   }
-  .ing-kcal-fill { display: block; height: 100%; background: var(--macro-calories); border-radius: 2px; }
+  .ing-kcal-fill { display: block; height: 100%; background: var(--bar-calories); border-radius: 2px; }
   .btn-sm { width: 32px; height: 32px; }
 
   /* Ingredient picker overlay */

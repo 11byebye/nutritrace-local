@@ -202,7 +202,7 @@
             </td>
             <td class="col-kcal_100g right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if kcalPer100gRow(r) > 0}
-                <span class="bar-fill" style="width:{barPct(kcalPer100gRow(r), _maxDensity)}%;--bar-color:var(--macro-calories)"></span>
+                <span class="bar-fill" style="width:{barPct(kcalPer100gRow(r), _maxDensity)}%;--bar-color:var(--bar-calories)"></span>
                 <span class="bar-val">{ratio1(kcalPer100gRow(r))}</span>
               {/if}
             </td>
@@ -210,19 +210,19 @@
             <td class="col-calories right">{_energy ? `${_energy.value.toLocaleString()} ${_energy.unit}` : ''}</td>
             <td class="col-proteins right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if r.proteins > 0}
-                <span class="bar-fill" style="width:{barPct(r.proteins, _maxPro)}%;--bar-color:var(--macro-protein)"></span>
+                <span class="bar-fill" style="width:{barPct(r.proteins, _maxPro)}%;--bar-color:var(--bar-protein)"></span>
               {/if}
               <span class="bar-val">{macroGrams(r.proteins)}</span>
             </td>
             <td class="col-carbohydrates right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if r.carbohydrates > 0}
-                <span class="bar-fill" style="width:{barPct(r.carbohydrates, _maxCarb)}%;--bar-color:var(--macro-carbs)"></span>
+                <span class="bar-fill" style="width:{barPct(r.carbohydrates, _maxCarb)}%;--bar-color:var(--bar-carbs)"></span>
               {/if}
               <span class="bar-val">{macroGrams(r.carbohydrates)}</span>
             </td>
             <td class="col-fat right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if r.fat > 0}
-                <span class="bar-fill" style="width:{barPct(r.fat, _maxFat)}%;--bar-color:var(--macro-fat)"></span>
+                <span class="bar-fill" style="width:{barPct(r.fat, _maxFat)}%;--bar-color:var(--bar-fat)"></span>
               {/if}
               <span class="bar-val">{macroGrams(r.fat)}</span>
             </td>

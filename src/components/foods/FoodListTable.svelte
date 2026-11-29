@@ -369,25 +369,25 @@
             </td>
             <td class="col-calories right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if _energy}
-                <span class="bar-fill" style="width:{barPct(_kcal, _maxKcal)}%;--bar-color:var(--macro-calories)"></span>
+                <span class="bar-fill" style="width:{barPct(_kcal, _maxKcal)}%;--bar-color:var(--bar-calories)"></span>
                 <span class="bar-val">{_energy.value.toLocaleString()}</span>
               {/if}
             </td>
             <td class="col-proteins right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if _pro > 0}
-                <span class="bar-fill" style="width:{barPct(_pro, _maxPro)}%;--bar-color:var(--macro-protein)"></span>
+                <span class="bar-fill" style="width:{barPct(_pro, _maxPro)}%;--bar-color:var(--bar-protein)"></span>
               {/if}
               <span class="bar-val">{macroGrams(_pro)}</span>
             </td>
             <td class="col-carbohydrates right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if _carb > 0}
-                <span class="bar-fill" style="width:{barPct(_carb, _maxCarb)}%;--bar-color:var(--macro-carbs)"></span>
+                <span class="bar-fill" style="width:{barPct(_carb, _maxCarb)}%;--bar-color:var(--bar-carbs)"></span>
               {/if}
               <span class="bar-val">{macroGrams(_carb)}</span>
             </td>
             <td class="col-fat right bar-td" title={$_('foods.list.kcal_bar_hint')}>
               {#if _fat > 0}
-                <span class="bar-fill" style="width:{barPct(_fat, _maxFat)}%;--bar-color:var(--macro-fat)"></span>
+                <span class="bar-fill" style="width:{barPct(_fat, _maxFat)}%;--bar-color:var(--bar-fat)"></span>
               {/if}
               <span class="bar-val">{macroGrams(_fat)}</span>
             </td>

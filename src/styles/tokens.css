@@ -47,6 +47,16 @@
   --macro-carbs-dim:    color-mix(in srgb, var(--accent) 15%, transparent);
   --macro-protein-dim:  color-mix(in srgb, var(--accent) 15%, transparent);
   --macro-calories-dim: color-mix(in srgb, var(--accent) 15%, transparent);
+
+  /* Ranking bars in the Foods and Meals tables (2026-11-29, user: "make
+     protein blue and kcal, fat and carbs orange-ish"). Separate from the
+     macro ramp above on purpose: those four columns sit side by side and
+     must separate by HUE, while the diary ring keeps its one-hue nuance
+     ramp. Three orange steps so kcal, carbs and fat still read apart. */
+  --bar-protein:  #4FC3F7;
+  --bar-calories: #FFB74D;
+  --bar-carbs:    #FF9F45;
+  --bar-fat:      #F07C2E;
   --shadow-sm:     0 1px  3px rgba(0,0,0,0.4);
   --shadow-md:     0 4px 12px rgba(0,0,0,0.5);
   --shadow-lg:     0 8px 32px rgba(0,0,0,0.6);
@@ -92,6 +102,12 @@
   --macro-carbs-dim:    color-mix(in srgb, var(--accent) 15%, transparent);
   --macro-protein-dim:  color-mix(in srgb, var(--accent) 15%, transparent);
   --macro-calories-dim: color-mix(in srgb, var(--accent) 15%, transparent);
+
+  /* Same hue story on light, deepened so a 34 % mix still shows on white. */
+  --bar-protein:  #0288D1;
+  --bar-calories: #E08A00;
+  --bar-carbs:    #D97400;
+  --bar-fat:      #B85C10;
 
   --shadow-sm:     0 1px  3px rgba(0,0,0,0.10);
   --shadow-md:     0 4px 12px rgba(0,0,0,0.12);
