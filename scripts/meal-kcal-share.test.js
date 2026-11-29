@@ -1,70 +1,75 @@
 /**
- * g/100kcal — the "weight to kcal ratio multiple" (user 2026-11-29:
- * "add a weight to kcal ratio multiple for quick glance of foods and meals",
- * "that weight to kcal ratio multiple showing on foods in meal, with some
- * visual bar to measure kcal impact per food", "a graphic of meal macro
- * breakdown inside meal edit view").
+ * kcal per 100 g — the energy-density multiple (user 2026-11-29: "add a
+ * weight to kcal ratio multiple for quick glance of foods and meals",
+ * then "reverse the g/kcal order to kcal per 100 g and then i want horz
+ * bars in the those cells in the column to show relative value between
+ * rows").
  *
- * Definition: 100 × grams ÷ kcal. Higher means more food per calorie, which
- * is the direction a fullness-per-calorie reading wants. One decimal; a
- * missing or zero kcal leaves the cell blank rather than printing 0 or ∞.
+ * Definition: kcal ÷ grams × 100, one decimal, the same direction as a
+ * shelf label (denser reads bigger). A missing or zero kcal leaves the cell
+ * blank rather than printing 0 or ∞.
  *
- * The tables and the editor compute their helpers inside Svelte components,
- * so the wiring block below fails if a refactor drops the column, the bar
- * or the ring.
+ * The Foods table's kcal column already IS kcal per 100 g, so the ratio
+ * lives there as a ranking bar instead of a second column repeating the
+ * same number; the Meals table gains a real kcal/100 g column. Both bars
+ * rank against the densest row on screen.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { gPer100kcal, Nutrition } from '../src/lib/nutrition.js';
+import { kcalPer100g, Nutrition } from '../src/lib/nutrition.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('gPer100kcal: 100 g against kcal, one decimal', () => {
-  assert.equal(gPer100kcal(100, 95), 105.3);
-  assert.equal(gPer100kcal(100, 471), 21.2);
-  assert.equal(gPer100kcal(150, 300), 50);
-  assert.equal(gPer100kcal(333, 366.3), 90.9);
+test('kcalPer100g: kcal against grams, one decimal', () => {
+  assert.equal(kcalPer100g(100, 95), 95);
+  assert.equal(kcalPer100g(100, 471), 471);
+  assert.equal(kcalPer100g(150, 300), 200);
+  assert.equal(kcalPer100g(333, 366.3), 110);
+  assert.equal(kcalPer100g(6, 54), 900);
 });
 
-test('gPer100kcal: no kcal or no weight is null, never zero or Infinity', () => {
-  assert.equal(gPer100kcal(100, 0), null);
-  assert.equal(gPer100kcal(100, null), null);
-  assert.equal(gPer100kcal(100, ''), null);
-  assert.equal(gPer100kcal(0, 200), null);
-  assert.equal(gPer100kcal(null, 200), null);
-  assert.equal(gPer100kcal('nope', 200), null);
-  assert.equal(gPer100kcal(100, 'nope'), null);
+test('kcalPer100g: no kcal or no weight is null, never zero or Infinity', () => {
+  assert.equal(kcalPer100g(100, 0), null);
+  assert.equal(kcalPer100g(100, null), null);
+  assert.equal(kcalPer100g(100, ''), null);
+  assert.equal(kcalPer100g(0, 200), null);
+  assert.equal(kcalPer100g(null, 200), null);
+  assert.equal(kcalPer100g('nope', 200), null);
+  assert.equal(kcalPer100g(100, 'nope'), null);
 });
 
-test('gPer100kcal is reachable from the Nutrition helper object', () => {
-  assert.equal(typeof Nutrition.gPer100kcal, 'function');
-  assert.equal(Nutrition.gPer100kcal(100, 200), 50);
+test('kcalPer100g is reachable from the Nutrition helper object', () => {
+  assert.equal(typeof Nutrition.kcalPer100g, 'function');
+  assert.equal(Nutrition.kcalPer100g(200, 600), 300);
 });
 
-test('Foods table: a sortable g/100kcal column on the 100 basis', () => {
+test('Foods table: the kcal cell carries the ranking bar, no duplicate column', () => {
   const src = read('src/components/foods/FoodListTable.svelte');
-  assert.match(src, /key: 'kcal_ratio', label: 'foods\.list\.g_100kcal'/, 'column missing');
-  assert.match(src, /gPer100kcal\(100, per100\(food, 'calories'\)\)/, 'ratio must use the per-100 kcal');
-  assert.match(src, /if \(key === 'kcal_ratio'\) return kcalRatio\(food\) \?\? -1/, 'column is not sortable');
-  assert.match(src, /col-kcal_ratio right">\{ratio1\(kcalRatio\(food\)\)\}/, 'cell missing');
+  assert.doesNotMatch(src, /g_100kcal|kcal_ratio/, 'the duplicate ratio column must stay gone');
+  assert.match(src, /\$: _maxKcal = sorted\.reduce/, 'bar scale missing');
+  assert.match(src, /function kcalBar\(food\)/, 'bar helper missing');
+  assert.match(src, /class="kcal-bar-fill" style="width:\{kcalBar\(food\)\}%"/, 'cell bar missing');
+  assert.match(src, /kcal-num">\{_energy\.value\.toLocaleString\(\)\}/, 'the existing kcal value must stay');
 });
 
-test('Meals table: g/100kcal divides per-serving weight by per-serving kcal', () => {
+test('Meals table: a sortable kcal/100 g column with its own bar', () => {
   const src = read('src/components/foods/MealListTable.svelte');
-  assert.match(src, /key: 'kcal_ratio', label: 'foods\.list\.g_100kcal'/, 'column missing');
-  assert.match(src, /gPer100kcal\(r\.totalGrams \/ servings, r\.calories\)/, 'ratio must use per-serving grams');
-  assert.match(src, /if \(key === 'kcal_ratio'\) return kcalRatio\(row\.r\) \?\? -1/, 'column is not sortable');
+  assert.match(src, /key: 'kcal_100g', label: 'foods\.list\.kcal_100g'/, 'column missing');
+  assert.match(src, /kcalPer100g\(r\.totalGrams \/ servings, r\.calories\)/, 'density must use per-serving grams');
+  assert.match(src, /if \(key === 'kcal_100g'\) return kcalPer100gRow\(row\.r\) \?\? -1/, 'column is not sortable');
+  assert.match(src, /\$: _maxDensity = rows\.reduce/, 'bar scale missing');
+  assert.match(src, /style="width:\{densityBar\(r\)\}%"/, 'cell bar missing');
 });
 
-test('Meal editor: each row carries the multiple and a share bar', () => {
+test('Meal editor: each row prints kcal/100 g and keeps the share bar', () => {
   const src = read('src/routes/MealEditor.svelte');
-  assert.match(src, /function itemRatio\(item\)/, 'row ratio helper missing');
-  assert.match(src, /gPer100kcal\(itemGrams\(item\), Nutrition\.calculate\(item\)\.calories\)/, 'row ratio must use its own kcal');
+  assert.match(src, /function itemDensity\(item\)/, 'row density helper missing');
+  assert.match(src, /kcalPer100g\(itemGrams\(item\), Nutrition\.calculate\(item\)\.calories\)/, 'row density must use its own kcal');
+  assert.match(src, /kcal\/100 g`/, 'row label must be kcal per 100 g');
   assert.match(src, /function itemShare\(item\)/, 'share helper missing');
-  assert.match(src, /ing-kcal-bar/, 'share bar missing');
-  assert.match(src, /ing-kcal-fill" style="width:\{_ingShare\}%"/, 'bar width not driven by the share');
+  assert.match(src, /ing-kcal-fill" style="width:\{_ingShare\}%"/, 'share bar missing');
   assert.match(src, /unitToGrams\(item\?\.unit/, 'row grams must come from the unit table');
 });
 
@@ -81,8 +86,9 @@ test('Meal editor: the macro ring is mounted in the nutrition card', () => {
   assert.match(ring, /\$diaryMacroValues === 'percent'/, 'legend must follow the grams/percent setting');
 });
 
-test('i18n: the column label exists in English', () => {
-  const en = JSON.parse(read('src/i18n/en.json'));
-  assert.equal(en.foods.list.g_100kcal, 'g/100kcal');
-  assert.ok(en.meal_editor.kcal_share_hint, 'share-bar title missing');
+test('i18n: the column label and bar title exist in English', () => {
+  const en = JSON.parse(read('src/i18n/en.json')).foods.list;
+  assert.equal(en.kcal_100g, 'kcal/100g');
+  assert.ok(en.kcal_bar_hint, 'bar title missing');
+  assert.equal(en.g_100kcal, undefined, 'the old direction must be gone');
 });

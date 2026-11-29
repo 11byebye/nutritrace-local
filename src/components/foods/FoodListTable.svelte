@@ -16,7 +16,7 @@
    * rather than a number that pretends 1 ml = 1 g.
    */
   import { _ } from 'svelte-i18n';
-  import { Nutrition, gPer100kcal } from '../../lib/nutrition.js';
+  import { Nutrition } from '../../lib/nutrition.js';
   import { energyUnit, foodsSort } from '../../stores/settings.js';
 
   export let foods = [];
@@ -164,7 +164,6 @@
   const COLUMNS = [
     { key: 'name', label: 'foods.list.name', align: 'left' },
     { key: 'calories', label: 'foods.list.kcal', align: 'right' },
-    { key: 'kcal_ratio', label: 'foods.list.g_100kcal', align: 'right' },
     { key: 'proteins', label: 'foods.list.protein', align: 'right' },
     { key: 'carbohydrates', label: 'foods.list.carbs', align: 'right' },
     { key: 'fat', label: 'foods.list.fat', align: 'right' },
@@ -230,17 +229,17 @@
     return String(Math.floor(n));
   }
 
-  /** g/100kcal on the 100 basis this table already uses: 100 g against the
-   *  row's per-100 kcal. Non-mass units and missing kcal stay blank
-   *  (Nutrition.gPer100kcal returns null), never a confident zero. */
-  function kcalRatio(food) {
-    return gPer100kcal(100, per100(food, 'calories'));
-  }
-
-  // One decimal like the other ratio columns; blank when there is no ratio.
-  function ratio1(value) {
-    if (value == null) return '';
-    return Number(value).toFixed(1).replace('.', ',');
+  /** Bar width for the kcal cell: the visible list's densest food fills the
+   *  track, so the column reads as a ranking between the rows on screen
+   *  (user 2026-11-29). This table's kcal column is already kcal per 100 g,
+   *  which is why the ratio lives here instead of in a second column that
+   *  would print the same number twice. Rows without a mass basis keep an
+   *  empty cell. */
+  $: _maxKcal = sorted.reduce((m, f) => Math.max(m, per100(f, 'calories') ?? 0), 0);
+  function kcalBar(food) {
+    const v = per100(food, 'calories');
+    if (v == null || !(_maxKcal > 0)) return 0;
+    return Math.max(2, Math.min(100, (v / _maxKcal) * 100));
   }
 
   // Money in the per-100 column is one decimal (user 2026-11-20); the pack
@@ -264,7 +263,6 @@
     if (key === 'package_g') return Number(food.package_weight_g) || -1;
     if (key === 'price_100') return price100(food) ?? -1;
     if (key === 'protein_sek') return kronorPerGramProtein(food) ?? -1;
-    if (key === 'kcal_ratio') return kcalRatio(food) ?? -1;
     return per100(food, key) ?? -1;
   }
 
@@ -361,8 +359,14 @@
                 </span>
               {/if}
             </td>
-            <td class="col-calories right">{_energy ? _energy.value.toLocaleString() : ''}</td>
-            <td class="col-kcal_ratio right">{ratio1(kcalRatio(food))}</td>
+            <td class="col-calories right">
+              {#if _energy}
+                <span class="kcal-cell" title={$_('foods.list.kcal_bar_hint')}>
+                  <span class="kcal-num">{_energy.value.toLocaleString()}</span>
+                  <span class="kcal-bar"><span class="kcal-bar-fill" style="width:{kcalBar(food)}%"></span></span>
+                </span>
+              {/if}
+            </td>
             <td class="col-proteins right">{macroGrams(per100(food, 'proteins'))}</td>
             <td class="col-carbohydrates right">{macroGrams(per100(food, 'carbohydrates'))}</td>
             <td class="col-fat right">{macroGrams(per100(food, 'fat'))}</td>
@@ -506,8 +510,13 @@
   .cell-name { display: flex; align-items: center; gap: 4px; color: var(--text-1); }
   .cell-brand { display: block; font-size: 11px; color: var(--text-3); }
   .col-package_g { color: var(--text-2); white-space: nowrap; }
-  /* Fullness-per-calorie column: the number is a comparison, not a fact
-     worth shouting, so it sits a step back from the kcal column. */
-  .col-kcal_ratio { color: var(--text-2); }
+  /* kcal cell with its ranking bar: number first, thin track under it, so a
+     column of rows reads densest-first at a glance. */
+  .kcal-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .kcal-bar {
+    width: 46px; height: 3px; border-radius: 2px;
+    background: var(--surface-3); overflow: hidden;
+  }
+  .kcal-bar-fill { display: block; height: 100%; background: var(--macro-calories); border-radius: 2px; }
   .fav { font-size: 13px; color: var(--accent); }
 </style>

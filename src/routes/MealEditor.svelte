@@ -20,7 +20,7 @@
   import { costOf, sumCost } from '../lib/price.js';
   import { showSuccess, showError } from '../stores/toast.js';
   import { editorState, clearMealEditorState } from '../stores/editorState.js';
-  import { Nutrition, NUTRIMENTS, gPer100kcal } from '../lib/nutrition.js';
+  import { Nutrition, NUTRIMENTS, kcalPer100g } from '../lib/nutrition.js';
   import { foodsShowNotes, cropPhotos, visibleNutriments, nutrimentsOrder, energyUnit, foodsSort, mealsSort, recipesSort, offEnabled, usdaEnabled, usdaApiKey } from '../stores/settings.js';
   import { fitImageDataUrl } from '../lib/image-fit.js';
   import { draftKey as _mkDraftKey, loadDraft, loadDraftImg, clearDraft, makeDebouncedPersist, sweepDrafts } from '../lib/editor-draft.js';
@@ -798,10 +798,12 @@
   let showAllNutrients = false;
   $: totals = Nutrition.sum((meal.items||[]).map(i => Nutrition.calculate(i)));
 
-  // Per-row fullness: the item's mass in grams against its own kcal. Units
-  // that can't reach grams (piece, cup) stay blank rather than pretending
+  // Per-row energy density: the item's own kcal against its mass in grams,
+  // as kcal per 100 g so it reads the same direction as a shelf label (user
+  // 2026-11-29: "reverse the g/kcal order to kcal per 100 g"). Units that
+  // can't reach grams (piece, cup) stay blank rather than pretending
   // 1 piece = 1 g; the share bar needs no unit at all, only the row's kcal
-  // against the meal total (user 2026-11-29).
+  // against the meal total.
   function itemGrams(item) {
     const portion = Number(item?.portion) || 0;
     const qty = Number(item?.quantity) || 1;
@@ -809,8 +811,8 @@
     if (factor == null || !(portion > 0)) return null;
     return portion * factor * qty;
   }
-  function itemRatio(item) {
-    return gPer100kcal(itemGrams(item), Nutrition.calculate(item).calories);
+  function itemDensity(item) {
+    return kcalPer100g(itemGrams(item), Nutrition.calculate(item).calories);
   }
   function itemShare(item) {
     const cal = Number(Nutrition.calculate(item).calories) || 0;
@@ -1237,7 +1239,7 @@
           on:pointercancel={onDragPointerUp}>
           {#each meal.items as item, i}
             {@const _ingEnergy = Nutrition.displayEnergy(Nutrition.calculate(item).calories || 0, $energyUnit)}
-            {@const _ingRatio = itemRatio(item)}
+            {@const _ingDensity = itemDensity(item)}
             {@const _ingShare = itemShare(item)}
             <div class="ingredient-row"
               class:drag-over={dragOver === i && dragFrom !== null && dragFrom !== i}
@@ -1261,7 +1263,7 @@
               </div>
               <div class="ing-kcal" title={$_('meal_editor.kcal_share_hint', { values: { pct: Math.round(_ingShare) } })}>
                 <span class="text-3 text-sm ing-kcal-val">{_ingEnergy.value.toLocaleString()} {_ingEnergy.unit}</span>
-                <span class="ing-kcal-ratio">{_ingRatio == null ? '' : `${String(_ingRatio).replace('.', ',')} g/100kcal`}</span>
+                <span class="ing-kcal-ratio">{_ingDensity == null ? '' : `${String(_ingDensity).replace('.', ',')} kcal/100 g`}</span>
                 <span class="ing-kcal-bar"><span class="ing-kcal-fill" style="width:{_ingShare}%"></span></span>
               </div>
               <button class="btn-icon btn-sm" on:click={() => openEditIngredient(i)}

@@ -59,21 +59,22 @@ const NUTRIMENTS = [
 // their visibleNutriments setting yet.
 export const DEFAULT_VISIBLE_NUTRIMENT_IDS = NUTRIMENTS.filter(n => n.default).map(n => n.id);
 
-/** Grams per 100 kcal — how much food a 100 kcal slice holds.
+/** kcal per 100 g — energy density, the same direction as a shelf label.
  *
- *  `100 × weight ÷ kcal`, one decimal. Higher means more food per calorie,
- *  which is the quick-glance question a "weight to kcal ratio multiple"
- *  asks (user 2026-11-29). Returns null when either side is missing, zero
- *  or not a number, so callers can leave the cell blank instead of
- *  printing an Infinity or a confident 0.
+ *  `kcal ÷ weight × 100`, one decimal (user 2026-11-29: "reverse the g/kcal
+ *  order to kcal per 100 g"). Higher means more energy per gram, so a
+ *  denser row reads bigger, which matches how people compare labels.
+ *  Returns null when either side is missing, zero or not a number, so
+ *  callers can leave the cell blank instead of printing an Infinity or a
+ *  confident 0.
  *
  *  Weight must be in the same basis as the kcal figure: per 100 g on the
- *  food tables (values are already normalised there) and per serving on
+ *  food table (its values are already normalised there) and per serving on
  *  the meals table. */
-export function gPer100kcal(grams, kcal) {
+export function kcalPer100g(grams, kcal) {
   const g = Number(grams), k = Number(kcal);
   if (!Number.isFinite(g) || !Number.isFinite(k) || g <= 0 || k <= 0) return null;
-  return Math.round((100 * g / k) * 10) / 10;
+  return Math.round((k / g * 100) * 10) / 10;
 }
 
 /** Compute a value's % Daily Value, or null if no DV is defined / value
@@ -221,7 +222,7 @@ const Nutrition = {
   kcalToKj(kcal) { return (parseFloat(kcal) || 0) * 4.184; },
   kjToKcal(kj)   { return (parseFloat(kj) || 0) / 4.184; },
 
-  gPer100kcal,
+  kcalPer100g,
 
   /** Meal and day totals read in steps of 10 kcal (user 2026-11-20: never
    *  decimals on kcal, and every meal or day total lands on the nearest 10).

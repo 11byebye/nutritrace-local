@@ -13,7 +13,7 @@
    * title carries the words.
    */
   import { _ } from 'svelte-i18n';
-  import { Nutrition, gPer100kcal } from '../../lib/nutrition.js';
+  import { Nutrition, kcalPer100g } from '../../lib/nutrition.js';
   import { energyUnit } from '../../stores/settings.js';
   import { mealRollup } from '../../lib/meal-rollup.js';
 
@@ -41,7 +41,7 @@
     { key: 'name', label: 'foods.list.name', align: 'left' },
     { key: 'weight', label: 'foods.list.weight', align: 'right' },
     { key: 'calories', label: 'foods.list.kcal', align: 'right' },
-    { key: 'kcal_ratio', label: 'foods.list.g_100kcal', align: 'right' },
+    { key: 'kcal_100g', label: 'foods.list.kcal_100g', align: 'right' },
     { key: 'proteins', label: 'foods.list.protein', align: 'right' },
     { key: 'carbohydrates', label: 'foods.list.carbs', align: 'right' },
     { key: 'fat', label: 'foods.list.fat', align: 'right' },
@@ -64,7 +64,7 @@
   function sortValue(row, key) {
     if (key === 'name') return String(row.food.name || '').toLowerCase();
     if (key === 'weight') return row.r.totalGrams ?? -1;
-    if (key === 'kcal_ratio') return kcalRatio(row.r) ?? -1;
+    if (key === 'kcal_100g') return kcalPer100gRow(row.r) ?? -1;
     return row.r[key] ?? -1;
   }
 
@@ -90,13 +90,24 @@
     return String(Math.floor(n));
   }
 
-  /** g/100kcal per serving: the stored calories are per serving, so the
-   *  weight must be too (`totalGrams` is the batch for a recipe). Null when
-   *  the row has no kcal or no weight, which leaves the cell blank. */
-  function kcalRatio(r) {
+  /** Energy density per serving: the stored calories are per serving, so
+   *  the weight must be too (`totalGrams` is the batch for a recipe). This
+   *  is the one number a meal has that its kcal cell does not: kcal per
+   *  100 g, the same direction as a shelf label (user 2026-11-29). Null
+   *  when the row has no kcal or no weight, which leaves the cell blank. */
+  function kcalPer100gRow(r) {
     if (!r || r.totalGrams == null || r.calories == null) return null;
     const servings = Number(r.servings) > 0 ? Number(r.servings) : 1;
-    return gPer100kcal(r.totalGrams / servings, r.calories);
+    return kcalPer100g(r.totalGrams / servings, r.calories);
+  }
+
+  // Rows rank against the densest one on screen, so the column of bars is a
+  // comparison between the visible meals, not an absolute scale.
+  $: _maxDensity = rows.reduce((m, row) => Math.max(m, kcalPer100gRow(row.r) ?? 0), 0);
+  function densityBar(r) {
+    const v = kcalPer100gRow(r);
+    if (v == null || !(_maxDensity > 0)) return 0;
+    return Math.max(2, Math.min(100, (v / _maxDensity) * 100));
   }
 
   function ratio1(value) {
@@ -185,7 +196,14 @@
             </td>
             <td class="col-weight right">{grams(r.totalGrams)}</td>
             <td class="col-calories right">{_energy ? `${_energy.value.toLocaleString()} ${_energy.unit}` : ''}</td>
-            <td class="col-kcal_ratio right">{ratio1(kcalRatio(r))}</td>
+            <td class="col-kcal_100g right">
+              {#if kcalPer100gRow(r) != null}
+                <span class="kcal-cell" title={$_('foods.list.kcal_bar_hint')}>
+                  <span class="kcal-num">{ratio1(kcalPer100gRow(r))}</span>
+                  <span class="kcal-bar"><span class="kcal-bar-fill" style="width:{densityBar(r)}%"></span></span>
+                </span>
+              {/if}
+            </td>
             <td class="col-proteins right">{macroGrams(r.proteins)}</td>
             <td class="col-carbohydrates right">{macroGrams(r.carbohydrates)}</td>
             <td class="col-fat right">{macroGrams(r.fat)}</td>
@@ -283,6 +301,13 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* kcal/100 g cell: number first, ranking bar under it. */
+  .kcal-cell { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .kcal-bar {
+    width: 46px; height: 3px; border-radius: 2px;
+    background: var(--surface-3); overflow: hidden;
+  }
+  .kcal-bar-fill { display: block; height: 100%; background: var(--macro-calories); border-radius: 2px; }
   .col-name { min-width: 190px; }
   /* Phone: the table scrolls sideways with the name pinned, so a row keeps
      its identity while the numbers slide. */
