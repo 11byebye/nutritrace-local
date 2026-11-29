@@ -53,6 +53,10 @@
     .filter((food) => !typeFilter || (food.meal_type || '') === typeFilter)
     .map((food) => ({ food, r: mealRollup(food) }));
 
+  // Columns that carry a ranking bar: their text is left-aligned so the
+  // number starts where the fill starts (user 2026-11-30).
+  const BAR_KEYS = new Set(['kcal_100g', 'proteins', 'carbohydrates', 'fat']);
+
   function sortBy(key) {
     if (sortKey === key) sortDir = -sortDir;
     else {
@@ -169,7 +173,7 @@
       <thead>
         <tr>
           {#each COLUMNS as col}
-            <th class="col-{col.key}" class:right={col.align === 'right'}>
+            <th class="col-{col.key}" class:right={col.align === 'right' && !BAR_KEYS.has(col.key)}>
               <button type="button" class="th-sort" class:active={sortKey === col.key}
                 on:click={() => sortBy(col.key)}
                 title={$_('foods.list.sort_by', { values: { col: $_(col.label) } })}>
@@ -200,32 +204,16 @@
                 <span class="cell-brand">by {food._shared_by}</span>
               {/if}
             </td>
-            <td class="col-kcal_100g right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if kcalPer100gRow(r) > 0}
-                <span class="bar-fill" style="width:{barPct(kcalPer100gRow(r), _maxDensity)}%;--bar-color:var(--bar-calories)"></span>
-                <span class="bar-val">{ratio1(kcalPer100gRow(r))}</span>
-              {/if}
-            </td>
+            <td class="col-kcal_100g right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(kcalPer100gRow(r), _maxDensity)}%;--bar-color:var(--bar-calories)">{ratio1(kcalPer100gRow(r))}</td>
             <td class="col-weight right">{grams(r.totalGrams)}</td>
             <td class="col-calories right">{_energy ? `${_energy.value.toLocaleString()} ${_energy.unit}` : ''}</td>
-            <td class="col-proteins right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if r.proteins > 0}
-                <span class="bar-fill" style="width:{barPct(r.proteins, _maxPro)}%;--bar-color:var(--bar-protein)"></span>
-              {/if}
-              <span class="bar-val">{macroGrams(r.proteins)}</span>
-            </td>
-            <td class="col-carbohydrates right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if r.carbohydrates > 0}
-                <span class="bar-fill" style="width:{barPct(r.carbohydrates, _maxCarb)}%;--bar-color:var(--bar-carbs)"></span>
-              {/if}
-              <span class="bar-val">{macroGrams(r.carbohydrates)}</span>
-            </td>
-            <td class="col-fat right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if r.fat > 0}
-                <span class="bar-fill" style="width:{barPct(r.fat, _maxFat)}%;--bar-color:var(--bar-fat)"></span>
-              {/if}
-              <span class="bar-val">{macroGrams(r.fat)}</span>
-            </td>
+            <td class="col-proteins right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(r.proteins, _maxPro)}%;--bar-color:var(--bar-protein)">{macroGrams(r.proteins)}</td>
+            <td class="col-carbohydrates right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(r.carbohydrates, _maxCarb)}%;--bar-color:var(--bar-carbs)">{macroGrams(r.carbohydrates)}</td>
+            <td class="col-fat right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(r.fat, _maxFat)}%;--bar-color:var(--bar-fat)">{macroGrams(r.fat)}</td>
             <td class="col-price right" title={r.partial ? $_('foods.list.partial_note') : null}>{priceCell(r.totalCost, r.partial)}</td>
             <td class="col-protein_sek right" title={r.partial ? $_('foods.list.partial_note') : null}>{sekPerProtein(r)}</td>
           </tr>
@@ -320,17 +308,17 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  /* Ranking bars: full-height cell background, left-anchored so it grows to
-     the right under the number, tinted with its own column's macro colour.
+  /* Ranking bars: a hard-stop gradient on the cell itself, sized by
+     --bar-pct, so the bar never changes a cell's height and needs no child
+     element. Left-aligned text sits where the fill starts; no edge stripe.
      Same treatment as the Foods table so the two read as one control. */
-  td.bar-td { position: relative; overflow: hidden; }
-  .bar-fill {
-    position: absolute; top: 0; bottom: 0; left: 0;
-    background: color-mix(in srgb, var(--bar-color) 34%, transparent);
-    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--bar-color) 85%, transparent);
-    pointer-events: none;
+  td.bar-cell {
+    text-align: left;
+    background-image: linear-gradient(to right,
+      color-mix(in srgb, var(--bar-color) 34%, transparent) 0 var(--bar-pct, 0%),
+      transparent var(--bar-pct, 0%));
+    background-repeat: no-repeat;
   }
-  .bar-val { position: relative; }
   .col-name { min-width: 190px; }
   /* Phone: the table scrolls sideways with the name pinned, so a row keeps
      its identity while the numbers slide. */

@@ -173,6 +173,10 @@
     { key: 'category', label: 'foods.list.category', align: 'left' },
   ];
 
+  // Columns that carry a ranking bar: their text is left-aligned so the
+  // number starts where the fill starts (user 2026-11-30).
+  const BAR_KEYS = new Set(['calories', 'proteins', 'carbohydrates', 'fat']);
+
   function sortBy(key) {
     if (sortKey === key) sortDir = -sortDir;
     else {
@@ -326,7 +330,7 @@
       <thead>
         <tr>
           {#each COLUMNS as col}
-            <th class="col-{col.key}" class:right={col.align === 'right'}>
+            <th class="col-{col.key}" class:right={col.align === 'right' && !BAR_KEYS.has(col.key)}>
               <button type="button" class="th-sort" class:active={sortKey === col.key}
                 on:click={() => sortBy(col.key)}
                 title={$_('foods.list.sort_by', { values: { col: $_(col.label) } })}>
@@ -367,30 +371,14 @@
                 </span>
               {/if}
             </td>
-            <td class="col-calories right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if _energy}
-                <span class="bar-fill" style="width:{barPct(_kcal, _maxKcal)}%;--bar-color:var(--bar-calories)"></span>
-                <span class="bar-val">{_energy.value.toLocaleString()}</span>
-              {/if}
-            </td>
-            <td class="col-proteins right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if _pro > 0}
-                <span class="bar-fill" style="width:{barPct(_pro, _maxPro)}%;--bar-color:var(--bar-protein)"></span>
-              {/if}
-              <span class="bar-val">{macroGrams(_pro)}</span>
-            </td>
-            <td class="col-carbohydrates right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if _carb > 0}
-                <span class="bar-fill" style="width:{barPct(_carb, _maxCarb)}%;--bar-color:var(--bar-carbs)"></span>
-              {/if}
-              <span class="bar-val">{macroGrams(_carb)}</span>
-            </td>
-            <td class="col-fat right bar-td" title={$_('foods.list.kcal_bar_hint')}>
-              {#if _fat > 0}
-                <span class="bar-fill" style="width:{barPct(_fat, _maxFat)}%;--bar-color:var(--bar-fat)"></span>
-              {/if}
-              <span class="bar-val">{macroGrams(_fat)}</span>
-            </td>
+            <td class="col-calories right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(_kcal, _maxKcal)}%;--bar-color:var(--bar-calories)">{_energy ? _energy.value.toLocaleString() : ''}</td>
+            <td class="col-proteins right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(_pro, _maxPro)}%;--bar-color:var(--bar-protein)">{macroGrams(_pro)}</td>
+            <td class="col-carbohydrates right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(_carb, _maxCarb)}%;--bar-color:var(--bar-carbs)">{macroGrams(_carb)}</td>
+            <td class="col-fat right bar-cell" title={$_('foods.list.kcal_bar_hint')}
+              style="--bar-pct:{barPct(_fat, _maxFat)}%;--bar-color:var(--bar-fat)">{macroGrams(_fat)}</td>
             <td class="col-package_g right">{food.package_weight_g ? `${num(food.package_weight_g, 0)} g` : ''}</td>
             <td class="col-price_100 right">{money1(price100(food))}</td>
             <td class="col-protein_sek right">{kronorPerProtein(kronorPerGramProtein(food))}</td>
@@ -531,20 +519,20 @@
   .cell-name { display: flex; align-items: center; gap: 4px; color: var(--text-1); }
   .cell-brand { display: block; font-size: 11px; color: var(--text-3); }
   .col-package_g { color: var(--text-2); white-space: nowrap; }
-  /* Ranking bars: the fill is the cell's own background, full height and
-     growing leftwards-to-rightwards from the left edge, so a column of rows
-     reads densest-first at a glance (user 2026-11-29: "make the bars align
-     left and build to the right"). Each column is tinted with its own macro
-     colour and mixed against the page, not laid on opaque: on the dark theme
-     a solid block behind the number would fight the text, at ~a third it
-     reads as a bar and leaves the digits clean. */
-  td.bar-td { position: relative; overflow: hidden; }
-  .bar-fill {
-    position: absolute; top: 0; bottom: 0; left: 0;
-    background: color-mix(in srgb, var(--bar-color) 34%, transparent);
-    box-shadow: inset -2px 0 0 color-mix(in srgb, var(--bar-color) 85%, transparent);
-    pointer-events: none;
+  /* Ranking bars: the fill is the cell's own background layer, a hard-stop
+     gradient sized by --bar-pct, so a cell with a bar is exactly as tall as
+     one without — no element, no positioned box, no line-box rounding
+     (2026-11-30, user: "make sure these bar fills does not affect height of
+     cells"). No edge line either: the inset accent stripe read as an
+     underline across the bar's end. Text is left-aligned so the number
+     starts where the fill starts, and the fill is mixed against the page so
+     the dark theme keeps the digits legible. */
+  td.bar-cell {
+    text-align: left;
+    background-image: linear-gradient(to right,
+      color-mix(in srgb, var(--bar-color) 34%, transparent) 0 var(--bar-pct, 0%),
+      transparent var(--bar-pct, 0%));
+    background-repeat: no-repeat;
   }
-  .bar-val { position: relative; }
   .fav { font-size: 13px; color: var(--accent); }
 </style>

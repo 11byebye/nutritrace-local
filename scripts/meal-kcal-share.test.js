@@ -51,19 +51,23 @@ test('kcalPer100g is reachable from the Nutrition helper object', () => {
 test('Foods table: every number column carries its own ranking bar', () => {
   const src = read('src/components/foods/FoodListTable.svelte');
   assert.doesNotMatch(src, /g_100kcal|kcal_ratio/, 'the duplicate ratio column must stay gone');
-  // The scale must be computed from `sorted` in the statement itself: a
-  // helper that closes over `sorted` defeats Svelte's dependency ordering
-  // and the tab spins (regression shipped 2026-11-29, commit 846e9c2).
+  assert.match(src, /const BAR_KEYS = new Set\(\['calories', 'proteins', 'carbohydrates', 'fat'\]\)/, 'bar columns not declared');
   assert.match(src, /\$: _maxKcal = sorted\.reduce/, 'kcal scale missing');
   assert.match(src, /\$: _maxPro  = sorted\.reduce/, 'protein scale missing');
   assert.match(src, /\$: _maxCarb = sorted\.reduce/, 'carb scale missing');
   assert.match(src, /\$: _maxFat  = sorted\.reduce/, 'fat scale missing');
-  assert.match(src, /width:\{barPct\(_kcal, _maxKcal\)\}%;--bar-color:var\(--bar-calories\)/, 'kcal fill missing');
-  assert.match(src, /width:\{barPct\(_pro, _maxPro\)\}%;--bar-color:var\(--bar-protein\)/, 'protein fill missing');
-  assert.match(src, /width:\{barPct\(_carb, _maxCarb\)\}%;--bar-color:var\(--bar-carbs\)/, 'carb fill missing');
-  assert.match(src, /width:\{barPct\(_fat, _maxFat\)\}%;--bar-color:var\(--bar-fat\)/, 'fat fill missing');
-  assert.match(src, /td\.bar-td \{ position: relative/, 'the fill must be the cell background');
-  assert.match(src, /\.bar-fill \{[^}]*top: 0; bottom: 0; left: 0/, 'bars must align left and build right');
+  assert.match(src, /--bar-pct:\{barPct\(_kcal, _maxKcal\)\}%;--bar-color:var\(--bar-calories\)/, 'kcal fill missing');
+  assert.match(src, /--bar-pct:\{barPct\(_pro, _maxPro\)\}%;--bar-color:var\(--bar-protein\)/, 'protein fill missing');
+  assert.match(src, /--bar-pct:\{barPct\(_carb, _maxCarb\)\}%;--bar-color:var\(--bar-carbs\)/, 'carb fill missing');
+  assert.match(src, /--bar-pct:\{barPct\(_fat, _maxFat\)\}%;--bar-color:var\(--bar-fat\)/, 'fat fill missing');
+  // The fill is the cell's own background layer and the number is bare
+  // text: no child element, so a bar cell cannot change the row height
+  // (2026-11-30, user: "make sure these bar fills does not affect height").
+  assert.doesNotMatch(src, /class="bar-fill"|class="bar-val"|bar-td/, 'the bar must not add a child element');
+  assert.match(src, /td\.bar-cell \{[^}]*text-align: left/, 'bar cells must read left to right with the fill');
+  assert.match(src, /td\.bar-cell \{[^}]*linear-gradient\(to right/, 'fill must be a background layer');
+  assert.doesNotMatch(src, /box-shadow: inset -2px 0 0/, 'the accent edge line must be gone');
+  assert.ok(!src.includes('--bar-color:var(--bar-calories)"></span>'), 'number must be bare text, not wrapped');
 });
 
 test('Meals table: kcal/100 g sits right after the name, with its bars', () => {
@@ -71,15 +75,17 @@ test('Meals table: kcal/100 g sits right after the name, with its bars', () => {
   assert.match(src, /key: 'kcal_100g', label: 'foods\.list\.kcal_100g'/, 'column missing');
   const cols = src.slice(src.indexOf('const COLUMNS'), src.indexOf('];', src.indexOf('const COLUMNS')));
   assert.ok(cols.indexOf("'kcal_100g'") < cols.indexOf("'weight'"), 'density column must follow the name');
+  assert.match(src, /const BAR_KEYS = new Set\(\['kcal_100g', 'proteins', 'carbohydrates', 'fat'\]\)/, 'bar columns not declared');
   assert.match(src, /kcalPer100g\(r\.totalGrams \/ servings, r\.calories\)/, 'density must use per-serving grams');
   assert.match(src, /if \(key === 'kcal_100g'\) return kcalPer100gRow\(row\.r\) \?\? -1/, 'column is not sortable');
   assert.match(src, /\$: _maxDensity = rows\.reduce/, 'density scale missing');
-  assert.match(src, /\$: _maxPro  = rows\.reduce/, 'protein scale missing');
-  assert.match(src, /width:\{barPct\(kcalPer100gRow\(r\), _maxDensity\)\}%;--bar-color:var\(--bar-calories\)/, 'density fill missing');
-  assert.match(src, /width:\{barPct\(r\.proteins, _maxPro\)\}%;--bar-color:var\(--bar-protein\)/, 'protein fill missing');
-  assert.match(src, /width:\{barPct\(r\.carbohydrates, _maxCarb\)\}%;--bar-color:var\(--bar-carbs\)/, 'carb fill missing');
-  assert.match(src, /width:\{barPct\(r\.fat, _maxFat\)\}%;--bar-color:var\(--bar-fat\)/, 'fat fill missing');
-  assert.match(src, /td\.bar-td \{ position: relative/, 'the fill must be the cell background');
+  assert.match(src, /--bar-pct:\{barPct\(kcalPer100gRow\(r\), _maxDensity\)\}%;--bar-color:var\(--bar-calories\)/, 'density fill missing');
+  assert.match(src, /--bar-pct:\{barPct\(r\.proteins, _maxPro\)\}%;--bar-color:var\(--bar-protein\)/, 'protein fill missing');
+  assert.match(src, /--bar-pct:\{barPct\(r\.carbohydrates, _maxCarb\)\}%;--bar-color:var\(--bar-carbs\)/, 'carb fill missing');
+  assert.match(src, /--bar-pct:\{barPct\(r\.fat, _maxFat\)\}%;--bar-color:var\(--bar-fat\)/, 'fat fill missing');
+  assert.doesNotMatch(src, /class="bar-fill"|class="bar-val"|bar-td/, 'the bar must not add a child element');
+  assert.match(src, /td\.bar-cell \{[^}]*text-align: left/, 'bar cells must read left to right with the fill');
+  assert.doesNotMatch(src, /box-shadow: inset -2px 0 0/, 'the accent edge line must be gone');
 });
 
 test('Meal editor: each row prints kcal/100 g and keeps the share bar', () => {
