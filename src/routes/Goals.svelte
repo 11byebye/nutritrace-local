@@ -353,6 +353,10 @@
   let editShowStats  = true;
   let editIsPercent  = false;
   let editAutoAdjust = false;
+  // Optional second number beside the target: "do not land under this".
+  // Editor state only; the value lands in g.floor on save.
+  let editHasFloor   = false;
+  let editFloorVal   = '';
 
   let _gLock = false;
   let _gLockTimer;
@@ -409,6 +413,8 @@
       editShowStats  = g.showInStats  !== false;
       editIsPercent  = g.isPercent    || false;
       editAutoAdjust = g.autoAdjust   || false;
+      editHasFloor   = Number(g.floor) > 0;
+      editFloorVal   = editHasFloor ? String(toDisp(g.floor)) : '';
       if (editShared) {
         editVal0 = String(toDisp(g.max ?? g.min ?? ''));
       } else {
@@ -420,6 +426,7 @@
       editVal0 = ''; editDayVals = ['','','','','','',''];
       editShowDiary = true; editShowStats = true;
       editIsPercent = false; editAutoAdjust = false;
+      editHasFloor = false; editFloorVal = '';
     }
     clearTimeout(_gLockTimer);
     _gLock = true;
@@ -451,6 +458,13 @@
     };
     if (editIsMin) entry.min = editShared ? val : peakVal;
     else           entry.max = editShared ? val : peakVal;
+
+    // The floor is shared-only and absolute: a per-weekday floor or a
+    // percentage floor would double the editor for a number nobody reads
+    // per day (user 2026-11-29). Off, or beside a min target, it is
+    // simply absent from the entry.
+    const floorVal = toStore(parseDecimal(editFloorVal) || null);
+    if (editHasFloor && !editIsMin && floorVal != null && floorVal > 0) entry.floor = floorVal;
 
     const storageId = _goalStorageId(editStat.id);
     goals.update(g => {
@@ -1346,6 +1360,18 @@
             <span class="toggle-track"></span>
           </label>
         </div>
+        {#if !editIsMin && !editIsPercent}
+          <div class="toggle-row">
+            <div class="toggle-label-wrap">
+              <label class="toggle-label">{$_('goals_page.editor.min_floor')}</label>
+              <span class="toggle-hint">{editHasFloor ? $_('goals_page.editor.min_floor_on') : $_('goals_page.editor.min_floor_off')}</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" bind:checked={editHasFloor} />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        {/if}
         {#if isPercentEligible(editStat)}
           <div class="toggle-row">
             <div class="toggle-label-wrap">
@@ -1377,6 +1403,11 @@
           <label class="form-label">{$_('goals_page.editor.value_label', { values: { unit: editIsPercent ? $_('goals_page.editor.value_percent_of_cal') : (_editUnit || '') } })}</label>
           <input class="input" type="text" inputmode="decimal" use:decimalInput
             placeholder="0" bind:value={editVal0} />
+          {#if editHasFloor && !editIsMin && !editIsPercent}
+            <label class="form-label" style="margin-top:8px">{$_('goals_page.editor.min_floor_value', { values: { unit: _editUnit || '' } })}</label>
+            <input class="input" type="text" inputmode="decimal" use:decimalInput
+              placeholder="0" bind:value={editFloorVal} />
+          {/if}
         {:else}
           {#each DAYS as day, i}
             <label class="form-label">{$_('goals_page.editor.value_label_day', { values: { day, unit: editIsPercent ? $_('goals_page.editor.value_percent_of_cal') : (_editUnit || '') } })}</label>

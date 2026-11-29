@@ -12,7 +12,7 @@
   import { currentDate } from '../stores/diary.js';
   import { NUTRIMENTS, Nutrition } from '../lib/nutrition.js';
   import { readBodyStat } from '../lib/body-stats-unit.js';
-  import { resolveRangeGoal } from '../lib/goal-resolver.js';
+  import { resolveRangeGoal, resolveFloor } from '../lib/goal-resolver.js';
   import { padForMetric, paddedRange } from '../lib/stats-scale.js';
   import { clampSmaWindow, movingAverage } from '../lib/stats-sma.js';
   import { goals, energyUnit, weightUnit, lengthUnit, statsChartType, statsYZero,
@@ -574,6 +574,27 @@
       if (_goalVal != null) _goalVal = statRound(metric, _goalVal);
     }
 
+    // Optional minimum floor — the second, independent number a goal can
+    // carry (user 2026-11-29). Drawn under the same Goal toggle so the two
+    // reference lines always appear or vanish together, dashed tighter so
+    // it never reads as the target itself.
+    let _floorVal = resolveFloor($goals && $goals[metric]);
+    if (_floorVal != null && metric === 'calories' && $energyUnit === 'kJ') _floorVal = Math.round(Nutrition.kcalToKj(_floorVal));
+    if (_floorVal != null) _floorVal = statRound(metric, _floorVal);
+    if ($statsGoalLine && _floorVal) {
+      datasets.push({
+        type: 'line',
+        label: 'Min',
+        data: displayData.map(() => _floorVal),
+        borderColor: isDark ? 'rgba(129,140,248,0.45)' : 'rgba(99,102,241,0.5)',
+        borderWidth: 1.5,
+        borderDash: [2, 3],
+        pointRadius: 0,
+        fill: false,
+        spanGaps: true,
+      });
+    }
+
     // Goal line — always type 'line' even in bar chart mode
     if ($statsGoalLine && _goalVal) {
       const isAdaptiveOrDynamic = metric === 'calories' && ($calorieGoalMode === 'dynamic' || $calorieGoalMode === 'adaptive');
@@ -627,6 +648,7 @@
       const plotted = [...values];
       if ($statsAvgLine && summary) plotted.push(summary.avg);
       if (_goalVal != null) plotted.push(_goalVal);
+      if (_floorVal != null) plotted.push(_floorVal);
       if (_trendData) plotted.push(..._trendData);
       _scaleRange = paddedRange(plotted, { pad: _pad });
     }

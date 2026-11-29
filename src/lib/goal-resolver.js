@@ -76,6 +76,25 @@ export function resolveRangeGoal(g) {
 }
 
 /**
+ * Resolve the optional minimum floor beside a goal (user 2026-11-29:
+ * "besides goal add min level goal as secondary optional level").
+ *
+ * The stored target stays one number — a max cap or a min to reach — and
+ * `g.floor` is a second, independent number that says "do not land under
+ * this". It is always an absolute value in the metric's own unit (never a
+ * percentage of calories), and null when the user has not set one, so an
+ * absent floor costs nothing and every existing entry keeps working.
+ *
+ * @param {object|null|undefined} g Goal entry from the goals store.
+ * @returns {number|null}
+ */
+export function resolveFloor(g) {
+  const raw = Number(g?.floor);
+  if (!Number.isFinite(raw) || raw <= 0) return null;
+  return raw;
+}
+
+/**
  * Macro goals flagged `isPercent` store a percentage of the calorie goal,
  * not grams. These helpers do that conversion in one place so every
  * surface shows the same number.

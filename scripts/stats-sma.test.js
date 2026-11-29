@@ -1,10 +1,10 @@
 /**
  * stats-sma — the trailing moving average drawn on the Statistics chart.
  *
- * Pinned behaviour (user request 2026-11-26): a simple (unweighted) mean of
- * the last N charted days; gaps are skipped rather than counted as zero; a
- * point needs at least two finite values in its window; the window at the
- * left edge of the range is shorter instead of omitted.
+ * Pinned behaviour (user request 2026-11-26, corrected 2026-11-29): a simple
+ * (unweighted) mean of the last N LOGGED values; gaps are skipped rather than
+ * counted as zero; a point needs at least two finite values in its window;
+ * the window at the left edge of the range is shorter instead of omitted.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -24,6 +24,21 @@ test('movingAverage: gaps are skipped, not zero-filled', () => {
   assert.deepEqual(
     movingAverage([10, null, 20], 3),
     [null, null, 15],
+  );
+});
+
+test('movingAverage: an empty day does not evict an older real weigh-in', () => {
+  // 2026-11-29 (user): a day without data must not "nudge a day with data
+  // out of the days used for calc". Window 3 = the last three LOGGED
+  // values, so 10, 20 and 30 all count even with gaps between them.
+  assert.deepEqual(
+    movingAverage([10, null, null, 20, null, 30], 3),
+    [null, null, null, 15, null, 20],
+  );
+  // A single empty day between two readings no longer halves the window.
+  assert.deepEqual(
+    movingAverage([12, null, 18, null, 24], 3),
+    [null, null, 15, null, 18],
   );
 });
 
