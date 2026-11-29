@@ -234,17 +234,18 @@
    *  2026-11-29: "make same kind of bars for the protein, carbs, fat
    *  columns"). Half a percent floor keeps a real row visible; a missing
    *  value draws nothing. */
-  function columnMax(key) {
-    return sorted.reduce((m, f) => Math.max(m, per100(f, key) ?? 0), 0);
-  }
+  // The reduce is written out in each statement on purpose: a helper that
+  // reads `sorted` inside its own body hides the dependency from Svelte's
+  // compiler, so the reactive statement can run before `sorted` exists and
+  // the Foods tab spins forever (2026-11-29, shipped in `846e9c2`).
+  $: _maxKcal = sorted.reduce((m, f) => Math.max(m, per100(f, 'calories') ?? 0), 0);
+  $: _maxPro  = sorted.reduce((m, f) => Math.max(m, per100(f, 'proteins') ?? 0), 0);
+  $: _maxCarb = sorted.reduce((m, f) => Math.max(m, per100(f, 'carbohydrates') ?? 0), 0);
+  $: _maxFat  = sorted.reduce((m, f) => Math.max(m, per100(f, 'fat') ?? 0), 0);
   function barPct(value, max) {
     if (!(Number(value) > 0) || !(max > 0)) return 0;
     return Math.max(1, Math.min(100, (value / max) * 100));
   }
-  $: _maxKcal = columnMax('calories');
-  $: _maxPro  = columnMax('proteins');
-  $: _maxCarb = columnMax('carbohydrates');
-  $: _maxFat  = columnMax('fat');
 
   // Money in the per-100 column is one decimal (user 2026-11-20); the pack
   // price column was dropped 2026-11-22, so this is the only money column.

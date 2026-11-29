@@ -103,20 +103,18 @@
 
   // Rows rank against the biggest value in their own column on screen, so a
   // column of bars compares the visible meals, not an absolute scale.
-  function columnMax(key) {
-    return rows.reduce((m, row) => {
-      const raw = key === 'kcal_100g' ? kcalPer100gRow(row.r) : Number(row.r?.[key]);
-      return Math.max(m, Number.isFinite(raw) ? raw : 0);
-    }, 0);
-  }
+  // Each reduce names `rows` in the statement itself: a helper that read it
+  // inside its body would hide the dependency from Svelte's compiler, and
+  // the reactive statement could run before `rows` exists (the Foods tab
+  // spun forever on 2026-11-29 for exactly that reason).
+  $: _maxDensity = rows.reduce((m, row) => Math.max(m, kcalPer100gRow(row.r) ?? 0), 0);
+  $: _maxPro  = rows.reduce((m, row) => Math.max(m, Number(row.r.proteins) || 0), 0);
+  $: _maxCarb = rows.reduce((m, row) => Math.max(m, Number(row.r.carbohydrates) || 0), 0);
+  $: _maxFat  = rows.reduce((m, row) => Math.max(m, Number(row.r.fat) || 0), 0);
   function barPct(value, max) {
     if (!(Number(value) > 0) || !(max > 0)) return 0;
     return Math.max(1, Math.min(100, (value / max) * 100));
   }
-  $: _maxDensity = columnMax('kcal_100g');
-  $: _maxPro  = columnMax('proteins');
-  $: _maxCarb = columnMax('carbohydrates');
-  $: _maxFat  = columnMax('fat');
 
   function ratio1(value) {
     if (value == null) return '';

@@ -19,6 +19,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { kcalPer100g, Nutrition } from '../src/lib/nutrition.js';
+import { compile as compileSvelteCompile } from 'svelte/compiler';
+
+const compileSvelte = { compile: compileSvelteCompile };
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -48,11 +51,13 @@ test('kcalPer100g is reachable from the Nutrition helper object', () => {
 test('Foods table: every number column carries its own ranking bar', () => {
   const src = read('src/components/foods/FoodListTable.svelte');
   assert.doesNotMatch(src, /g_100kcal|kcal_ratio/, 'the duplicate ratio column must stay gone');
-  assert.match(src, /function columnMax\(key\)/, 'per-column scale missing');
-  assert.match(src, /\$: _maxKcal = columnMax\('calories'\)/, 'kcal scale missing');
-  assert.match(src, /\$: _maxPro  = columnMax\('proteins'\)/, 'protein scale missing');
-  assert.match(src, /\$: _maxCarb = columnMax\('carbohydrates'\)/, 'carb scale missing');
-  assert.match(src, /\$: _maxFat  = columnMax\('fat'\)/, 'fat scale missing');
+  // The scale must be computed from `sorted` in the statement itself: a
+  // helper that closes over `sorted` defeats Svelte's dependency ordering
+  // and the tab spins (regression shipped 2026-11-29, commit 846e9c2).
+  assert.match(src, /\$: _maxKcal = sorted\.reduce/, 'kcal scale missing');
+  assert.match(src, /\$: _maxPro  = sorted\.reduce/, 'protein scale missing');
+  assert.match(src, /\$: _maxCarb = sorted\.reduce/, 'carb scale missing');
+  assert.match(src, /\$: _maxFat  = sorted\.reduce/, 'fat scale missing');
   assert.match(src, /width:\{barPct\(_kcal, _maxKcal\)\}%;--bar-color:var\(--macro-calories\)/, 'kcal fill missing');
   assert.match(src, /width:\{barPct\(_pro, _maxPro\)\}%;--bar-color:var\(--macro-protein\)/, 'protein fill missing');
   assert.match(src, /width:\{barPct\(_carb, _maxCarb\)\}%;--bar-color:var\(--macro-carbs\)/, 'carb fill missing');
@@ -68,7 +73,8 @@ test('Meals table: kcal/100 g sits right after the name, with its bars', () => {
   assert.ok(cols.indexOf("'kcal_100g'") < cols.indexOf("'weight'"), 'density column must follow the name');
   assert.match(src, /kcalPer100g\(r\.totalGrams \/ servings, r\.calories\)/, 'density must use per-serving grams');
   assert.match(src, /if \(key === 'kcal_100g'\) return kcalPer100gRow\(row\.r\) \?\? -1/, 'column is not sortable');
-  assert.match(src, /\$: _maxDensity = columnMax\('kcal_100g'\)/, 'density scale missing');
+  assert.match(src, /\$: _maxDensity = rows\.reduce/, 'density scale missing');
+  assert.match(src, /\$: _maxPro  = rows\.reduce/, 'protein scale missing');
   assert.match(src, /width:\{barPct\(kcalPer100gRow\(r\), _maxDensity\)\}%;--bar-color:var\(--macro-calories\)/, 'density fill missing');
   assert.match(src, /width:\{barPct\(r\.proteins, _maxPro\)\}%;--bar-color:var\(--macro-protein\)/, 'protein fill missing');
   assert.match(src, /width:\{barPct\(r\.carbohydrates, _maxCarb\)\}%;--bar-color:var\(--macro-carbs\)/, 'carb fill missing');
@@ -104,4 +110,17 @@ test('i18n: the column label and bar title exist in English', () => {
   assert.equal(en.kcal_100g, 'kcal/100g');
   assert.ok(en.kcal_bar_hint, 'bar title missing');
   assert.equal(en.g_100kcal, undefined, 'the old direction must be gone');
+});
+
+test('the bar scales keep their list dependency visible to the compiler', () => {
+  // Regression 2026-11-29 (commit 846e9c2): the maxima were computed through
+  // a helper that read `sorted`/`rows` inside its own body, so Svelte's
+  // compiler saw no dependency, ran those effects first, and `undefined
+  // .reduce` left the Foods tab spinning. This compiles the components and
+  // requires the dependency to appear in the effect itself.
+  const { compile } = compileSvelte;
+  const foods = compile(read('src/components/foods/FoodListTable.svelte'), { filename: 'F.svelte' }).js.code;
+  const meals = compile(read('src/components/foods/MealListTable.svelte'), { filename: 'M.svelte' }).js.code;
+  assert.match(foods, /\$\.legacy_pre_effect\(\(\) => \(\$\.get\(sorted\)\), \(\) => \{\s*\$\.set\(_maxKcal/, 'Foods maxima lost the sorted dependency');
+  assert.match(meals, /\$\.legacy_pre_effect\(\(\) => \(\$\.get\(rows\)\), \(\) => \{\s*\$\.set\(_maxDensity/, 'Meals maxima lost the rows dependency');
 });
