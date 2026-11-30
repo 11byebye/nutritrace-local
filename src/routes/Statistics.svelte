@@ -10,7 +10,7 @@
   import { DB, localDateStr } from '../lib/db.js';
   import { NtApi } from '../lib/api.js';
   import { currentDate } from '../stores/diary.js';
-  import { NUTRIMENTS, Nutrition } from '../lib/nutrition.js';
+  import { NUTRIMENTS, Nutrition, alcoholUnits } from '../lib/nutrition.js';
   import { readBodyStat } from '../lib/body-stats-unit.js';
   import { resolveRangeGoal, resolveFloor } from '../lib/goal-resolver.js';
   import { padForMetric, paddedRange } from '../lib/stats-scale.js';
@@ -114,6 +114,7 @@
   function isCumulative(m) {
     if (!m) return false;
     if (NUTRIMENTS.some(n => n.id === m)) return true;
+    if (DERIVED_METRICS.some(d => d.id === m)) return true;
     if (m === 'water' || m === 'water_ml') return true;
     if (m === 'wl_steps' || m === 'wl_active') return true;
     return false;
@@ -142,6 +143,15 @@
     ] : []),
   ];
 
+  // Derived metrics: values computed from a day's nutrient totals instead of
+  // stored per-nutrient. `id` follows the NUTRIMENTS shape so the picker,
+  // the hide list and the category order treat them like any other entry.
+  // Alcohol units are Statistics-only by request (user 2026-11-30: "leave it
+  // out of diary, just statistics tab"), so they never enter NUTRIMENTS.
+  const DERIVED_METRICS = [
+    { id: 'alcohol_units', label: 'Alcohol', unit: 'units', category: 'other' },
+  ];
+
   // All available metrics = NUTRIMENTS + body stats + wellness
   $: BODY_STATS = [
     { value: 'weight',     label: 'Weight',     unit: $weightUnit || 'lb' },
@@ -160,6 +170,7 @@
   function _metricKey(m) { return m?.value ?? m?.id; }
   $: _rawMetrics = [
     ...NUTRIMENTS.filter(n => n.default),
+    ...DERIVED_METRICS,
     ...BODY_STATS.filter(s => !($hiddenBodyStats||[]).includes(s.value)),
     ...(_waterShowInStats ? [{ value: 'water', label: 'Water', unit: _waterUnit }] : []),
     ...WELLNESS_METRICS,
@@ -381,7 +392,12 @@
               const items = entry.items || [];
               if (items.length > 0) {
                 const totals = Nutrition.sum(items.map(i => Nutrition.calculate(i)));
-                let raw = totals[metric] ?? 0;
+                // Derived metrics read a raw nutrient total and convert it;
+                // alcohol_units turns the day's ethanol grams into 4 cl × 40%
+                // drinks (Nutrition.alcoholUnits).
+                let raw = metric === 'alcohol_units'
+                  ? alcoholUnits(totals.alcohol ?? 0)
+                  : (totals[metric] ?? 0);
                 if (metric === 'calories' && $energyUnit === 'kJ') raw = Nutrition.kcalToKj(raw);
                 val = statRound(metric, raw);
               }
@@ -781,7 +797,7 @@
       if (metric === 'calories_out') return $energyUnit || 'kcal';
       return wl.unit;
     }
-    const m = [...NUTRIMENTS, ...BODY_STATS].find(x => x.value === metric || x.id === metric);
+    const m = [...NUTRIMENTS, ...DERIVED_METRICS, ...BODY_STATS].find(x => x.value === metric || x.id === metric);
     return m ? (m.unit || '') : '';
   }
 
@@ -795,7 +811,7 @@
       if (metric === 'calories_out') return $energyUnit || 'kcal';
       return wl.unit;
     }
-    const m = [...NUTRIMENTS, ...BODY_STATS].find(x => x.value === metric || x.id === metric);
+    const m = [...NUTRIMENTS, ...DERIVED_METRICS, ...BODY_STATS].find(x => x.value === metric || x.id === metric);
     return m ? (m.unit || '') : '';
   })();
 

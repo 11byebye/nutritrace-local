@@ -77,6 +77,24 @@ export function kcalPer100g(grams, kcal) {
   return Math.round((k / g * 100) * 10) / 10;
 }
 
+/** Ethanol mass in one standard drink — 4 cl at 40% ABV.
+ *
+ *  4 cl of 40% spirit is 40 ml × 0.789 g/ml × 0.40 = 12.624 g of ethanol.
+ *  Nutrition stores alcohol as grams of ethanol, so the drink count is a
+ *  plain division, one decimal (user 2026-11-30: "expressed as equivalent
+ *  of entered consumption in 4 cl units of 40% alcohol").
+ *
+ *  Returns null for a missing value so callers can leave a cell blank; a
+ *  real 0 g reads as 0 units. */
+export const ALCOHOL_G_PER_UNIT = 12.624;
+
+export function alcoholUnits(grams) {
+  if (grams === null || grams === undefined || grams === '') return null;
+  const g = Number(grams);
+  if (!Number.isFinite(g) || g < 0) return null;
+  return Math.round((g / ALCOHOL_G_PER_UNIT) * 10) / 10;
+}
+
 /** Compute a value's % Daily Value, or null if no DV is defined / value
  *  is invalid. Mirrors CookTrace's helper so the shared NutritionFactsBox
  *  renders the same %DV column across both apps. */
@@ -223,6 +241,9 @@ const Nutrition = {
   kjToKcal(kj)   { return (parseFloat(kj) || 0) / 4.184; },
 
   kcalPer100g,
+
+  alcoholUnits,
+  ALCOHOL_G_PER_UNIT,
 
   /** Meal and day totals read in steps of 10 kcal (user 2026-11-20: never
    *  decimals on kcal, and every meal or day total lands on the nearest 10).
