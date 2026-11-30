@@ -88,3 +88,32 @@ test('clampSmaWindow: bounds and fallback', () => {
   assert.equal(clampSmaWindow(undefined), SMA_WINDOW_DEFAULT);
   assert.equal(clampSmaWindow(7.6), 8);
 });
+
+test('movingAverage: zeroFill counts blank days, so a drink fades in 7 days', () => {
+  // Consumption metrics (user 2026-11-30: alcohol units). A day with nothing
+  // logged is a real 0, the window is the last N calendar slots and every
+  // slot is drawn, so the line reaches zero exactly N days after the drink.
+  assert.deepEqual(
+    movingAverage([7, null, null, null, null, null, null, null], 7, { zeroFill: true }),
+    [7, 3.5, 2.3, 1.8, 1.4, 1.2, 1, 0],
+  );
+  // A full week of blanks stays flat at zero afterwards.
+  assert.deepEqual(
+    movingAverage([7, null, null, null, null, null, null, null, null, null], 7, { zeroFill: true }).slice(7),
+    [0, 0, 0],
+  );
+});
+
+test('movingAverage: zeroFill treats logged zeros like blanks', () => {
+  assert.deepEqual(
+    movingAverage([6.5, 0, 0, 0, 0, 0, 0, 0], 7, { zeroFill: true }),
+    [6.5, 3.3, 2.2, 1.6, 1.3, 1.1, 0.9, 0],
+  );
+});
+
+test('movingAverage: zeroFill needs no two-value gate', () => {
+  assert.deepEqual(
+    movingAverage([null, null], 7, { zeroFill: true, minCount: 2 }),
+    [0, 0],
+  );
+});

@@ -48,6 +48,8 @@ test('Statistics lists the metric and derives it from the day total', () => {
   assert.match(s, /alcoholUnits\(totals\.alcohol \?\? 0\)/);
   assert.match(s, /\.\.\.NUTRIMENTS, \.\.\.DERIVED_METRICS, \.\.\.BODY_STATS/);
   assert.match(s, /DERIVED_METRICS\.some\(d => d\.id === m\)/);
+  // Its moving average counts blank days as zero (user 2026-11-30).
+  assert.match(s, /movingAverage\(values, _smaDays, \{ zeroFill: metric === 'alcohol_units' \}\)/);
 });
 
 test('the diary surfaces never mention the derived metric', () => {

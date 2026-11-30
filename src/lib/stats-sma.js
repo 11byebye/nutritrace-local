@@ -19,6 +19,13 @@
  *    so a lone reading cannot paint a fake flat line over its neighbour
  *  - windows at the left edge of the range are shorter, which keeps a 7-day
  *    line useful on a 7-day range instead of a single dot
+ *
+ * Consumption metrics opt into `zeroFill` (user 2026-11-30: "for the alcohol,
+ * the moving average should include blank days in its window so that it flat
+ * lines zero after 7 days with no alcohol"). For those, a day with nothing
+ * logged IS a real observation of 0: the window is the last N calendar slots,
+ * blanks count as zero, and a point is drawn on every slot so the line stays
+ * continuous and reaches zero exactly N days after the last drink.
  */
 
 export const SMA_WINDOW_MIN = 2;
@@ -46,14 +53,28 @@ export function clampSmaWindow(value) {
  *
  * @param {Array<number|null|undefined>} values
  * @param {number} window how many logged values the mean spans (clamped >= 1)
- * @param {{ minCount?: number }} [opts] finite values required to draw a point
+ * @param {{ minCount?: number, zeroFill?: boolean }} [opts] finite values
+ *   required to draw a point; `zeroFill` counts blank days as zero and draws
+ *   every slot (consumption metrics: a day without alcohol is 0 units)
  * @returns {Array<number|null>} rounded to one decimal, null where no average
  */
-export function movingAverage(values, window, { minCount = 2 } = {}) {
+export function movingAverage(values, window, { minCount = 2, zeroFill = false } = {}) {
   const list = values || [];
   const n = Math.max(1, Math.floor(Number(window)) || 1);
   const need = Math.max(1, Math.min(Number(minCount) || 1, n));
   const out = new Array(list.length).fill(null);
+  if (zeroFill) {
+    for (let i = 0; i < list.length; i++) {
+      const start = Math.max(0, i - n + 1);
+      let sum = 0;
+      for (let j = start; j <= i; j++) {
+        const v = Number(list[j]);
+        sum += Number.isFinite(v) ? v : 0;
+      }
+      out[i] = Math.round((sum / (i - start + 1)) * 10) / 10;
+    }
+    return out;
+  }
   const logged = [];
   for (let i = 0; i < list.length; i++) {
     const v = list[i];

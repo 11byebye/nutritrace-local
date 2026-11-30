@@ -557,7 +557,7 @@
       datasets.push({
         type: 'line',
         label: `MA (${_smaDays} d)`,
-        data: movingAverage(values, _smaDays),
+        data: movingAverage(values, _smaDays, { zeroFill: metric === 'alcohol_units' }),
         borderColor: isDark ? 'rgba(56,189,248,0.9)' : 'rgba(2,132,199,0.9)',
         borderWidth: 2,
         pointRadius: 0,
