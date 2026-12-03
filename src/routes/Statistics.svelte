@@ -13,7 +13,7 @@
   import { NUTRIMENTS, Nutrition, alcoholUnits } from '../lib/nutrition.js';
   import { readBodyStat } from '../lib/body-stats-unit.js';
   import { resolveRangeGoal, resolveFloor } from '../lib/goal-resolver.js';
-  import { padForMetric, paddedRange } from '../lib/stats-scale.js';
+  import { snapForMetric, snappedRange, tickStepForMetric } from '../lib/stats-scale.js';
   import { clampSmaWindow, movingAverage } from '../lib/stats-sma.js';
   import { goals, energyUnit, weightUnit, lengthUnit, statsChartType, statsYZero,
            statsAvgLine, statsSmaLine, statsSmaWindow, statsGoalLine, statsTrendLine, statsIncludeToday, statsShowEmptyDays,
@@ -654,19 +654,21 @@
       }
     }
 
-    // Weight gets one kilogram of air beyond everything plotted — data,
-    // average, goal and the trend ends — so a max of 88 reads as 89 and a
-    // goal of 78 puts the floor at 77 (user 2026-11-23). Metrics without a
-    // margin in stats-scale.js keep the auto-fit below.
-    const _pad = padForMetric(metric, $weightUnit);
+    // Weight sits on a 5 kg grid: floor to the nearest 5 kg under everything
+    // plotted — data, average, goal and the trend ends — and ceiling to the
+    // nearest 5 above it (user 2026-12-03). A goal of 78 with a max of 88
+    // renders 75..90, with a gridline every 1 kg. Metrics without a snap in
+    // stats-scale.js keep the auto-fit below.
+    const _snap = snapForMetric(metric, $weightUnit);
+    const _tickStep = tickStepForMetric(metric, $weightUnit);
     let _scaleRange = null;
-    if (_pad > 0) {
+    if (_snap > 0) {
       const plotted = [...values];
       if ($statsAvgLine && summary) plotted.push(summary.avg);
       if (_goalVal != null) plotted.push(_goalVal);
       if (_floorVal != null) plotted.push(_floorVal);
       if (_trendData) plotted.push(..._trendData);
-      _scaleRange = paddedRange(plotted, { pad: _pad });
+      _scaleRange = snappedRange(plotted, { step: _snap });
     }
 
     // #207: x-axis completion tick-marker plugin. Renders a small green
@@ -755,14 +757,20 @@
           },
           y: {
             grid: { color: gridColor },
-            ticks: { color: textColor, callback: v => v.toLocaleString() },
+            ticks: {
+              color: textColor,
+              // Weight reads a line every 1 kg (11.02 lb), pinned rather than
+              // left to Chart.js's automatic step, which chose 2 here.
+              ...(_tickStep > 0 ? { stepSize: _tickStep } : {}),
+              callback: v => (_tickStep > 0 ? Math.round(v * 100) / 100 : v).toLocaleString(),
+            },
             // Force smart-range (auto-fit to data) for body stats + resting
             // vitals where 0 isn't a meaningful baseline; respect the global
             // toggle for nutrients + counted metrics where 0 is valid. See
             // PHYSIOLOGICAL_METRICS above for the full list (#67).
             beginAtZero: $statsYZero && !isPhysiologicalMetric(metric),
-            // Weight gets an explicit padded window (stats-scale.js); the
-            // goal is part of it, so the line never sits on the frame. Other
+            // Weight gets an explicit 5 kg window (stats-scale.js); the goal
+            // is part of it, so the line never sits on the frame. Other
             // physiological metrics just extend the auto-fit to the goal,
             // which only ever widens bounds and never shrinks them (#67).
             ...(_scaleRange ? {

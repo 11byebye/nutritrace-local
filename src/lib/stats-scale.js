@@ -1,56 +1,73 @@
 /**
- * stats-scale.js — explicit y-axis range for the Statistics chart.
+ * stats-scale.js — the y-axis window for the Statistics chart.
  *
- * The chart auto-fits to its data. For weight that reads badly: a goal
- * outside the data range stretches the canvas out to the goal with no
- * breathing room, and a goal just inside it sits on the frame. The ask
- * (user 2026-11-23) is one kilogram of air beyond every plotted value,
- * the goal included: a max of 88 renders as 89 and a goal of 78 puts the
- * floor at 77.
+ * Weight is plotted on a 5 kg grid: the floor is the nearest 5 kg below the
+ * lowest plotted value and the ceiling the nearest 5 kg above the highest,
+ * the goal included (user 2026-12-03). A goal of 78 with data maxing at 88
+ * renders 75..90. The y axis then draws a grid line every 1 kg.
  *
- * Only metrics listed in PAD_KG get a range today; everything else keeps
- * the existing auto-fit (add an entry to pad another metric). The margin
- * is expressed in kg and converted for pound display, so 1 renders as
- * ~2.2 lb rather than 1 lb.
+ * Only metrics listed in SNAP_KG get a window today; everything else keeps
+ * the existing auto-fit (add an entry to snap another metric). The step is
+ * expressed in kg and converted for pound display, so 5 renders as 11.02 lb
+ * rather than 5 lb.
  */
 
 const KG_TO_LB = 2.20462;
 
-/** Margin in kg per metric. A missing entry means "no explicit range". */
-const PAD_KG = {
-  weight: 1,
+/** Snap in kg per metric. A missing entry means "no explicit window". */
+const SNAP_KG = {
+  weight: 5,
 };
 
 /**
- * The margin for a metric in display units, or 0 when it gets none.
+ * The window step for a metric in display units, or 0 when it gets none.
  * @param {string} metric
  * @param {string} [weightUnit] 'kg' | 'lb'
  * @returns {number}
  */
-export function padForMetric(metric, weightUnit) {
-  const kg = PAD_KG[metric];
+export function snapForMetric(metric, weightUnit) {
+  const kg = SNAP_KG[metric];
   if (!kg) return 0;
   return weightUnit === 'lb' ? kg * KG_TO_LB : kg;
 }
 
 /**
- * A padded range around every finite value handed in.
+ * The gridline spacing for a metric in display units, or 0 when the chart
+ * should keep Chart.js's automatic ticks. Weight reads every 1 kg.
+ * @param {string} metric
+ * @param {string} [weightUnit] 'kg' | 'lb'
+ * @returns {number}
+ */
+export function tickStepForMetric(metric, weightUnit) {
+  if (!SNAP_KG[metric]) return 0;
+  return weightUnit === 'lb' ? KG_TO_LB : 1;
+}
+
+/**
+ * A window rounded outward to the nearest multiple of `step` around every
+ * finite value handed in. `floorZero` keeps a body measurement from starting
+ * below zero, which is never real.
  *
- * Rounded to one decimal because weight is logged at 0.1 and float noise
- * in a tick label is worse than the rounding. `floorZero` keeps a body
- * measurement from starting below zero, which is never real.
+ * Values are rounded to six decimals because a pound step is 11.0231, and a
+ * tick label carrying float noise is worse than the rounding.
  *
  * @param {Array<number|null|undefined>} values
- * @param {{ pad?: number, floorZero?: boolean }} [opts]
+ * @param {{ step?: number, floorZero?: boolean }} [opts]
  * @returns {{ min: number, max: number } | null} null when nothing finite
  */
-export function paddedRange(values, { pad = 0, floorZero = true } = {}) {
+export function snappedRange(values, { step = 5, floorZero = true } = {}) {
   const nums = (values || []).filter((v) => Number.isFinite(v));
   if (!nums.length) return null;
-  const step = Number.isFinite(pad) && pad > 0 ? pad : 0;
-  let min = Math.min(...nums) - step;
-  const max = Math.max(...nums) + step;
+  const s = Number.isFinite(step) && step > 0 ? step : 1;
+  let min = Math.floor(Math.min(...nums) / s) * s;
+  let max = Math.ceil(Math.max(...nums) / s) * s;
+  // A single reading on the grid has no window otherwise: give it one step
+  // of air on each side, the same rule the two-sided case follows.
+  if (min === max) {
+    min -= s;
+    max += s;
+  }
   if (floorZero && min < 0) min = 0;
-  const round = (v) => Math.round(v * 10) / 10;
+  const round = (v) => Math.round(v * 1e6) / 1e6;
   return { min: round(min), max: round(max) };
 }
