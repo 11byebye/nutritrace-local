@@ -28,7 +28,7 @@
   import ActionSheet  from '../components/ui/ActionSheet.svelte';
   import UnitPicker   from '../components/ui/UnitPicker.svelte';
   import TimePicker   from '../components/ui/TimePicker.svelte';
-  import { scaleFactor as _unitScaleFactor, amountAndUnit } from '../lib/units.js';
+  import { scaleFactor as _unitScaleFactor, amountAndUnit, diaryItemsGrams } from '../lib/units.js';
   import { showSuccess, showError, showInfo } from '../stores/toast.js';
   import { confirmDialog } from '../stores/confirmDialog.js';
   import {
@@ -1020,6 +1020,9 @@
   $: _mealTotals = _mealTotalsItems.length
     ? Nutrition.sum(_mealTotalsItems.map(i => Nutrition.calculate(i)))
     : {};
+  $: _mealTotalsGrams = _mealTotalsItems.length
+    ? diaryItemsGrams(_mealTotalsItems)
+    : 0;
 
   // Meal-level actions (⋮ on meal header)
   let showMealAction       = false;
@@ -1225,6 +1228,7 @@
       pg: Math.round(t.proteins || 0),
       cg: Math.round(t.carbohydrates || 0),
       fg: Math.round(t.fat || 0),
+      grams: diaryItemsGrams(items),
     };
   }
 
@@ -2451,7 +2455,7 @@
                 <div class="mmb-c" style="width:{mt.c}%" title="Carbs {mt.c}%"></div>
                 <div class="mmb-f" style="width:{mt.f}%" title="Fat {mt.f}%"></div>
               </div>
-              <span class="meal-macro-text text-3 text-sm">{#if $diaryMacroValues === 'percent'}<span style="color:var(--macro-protein)">{mt.p}% P</span> · <span style="color:var(--macro-carbs)">{mt.c}% C</span> · <span style="color:var(--macro-fat)">{mt.f}% F</span>{:else}<span style="color:var(--macro-protein)">{mt.pg}g P</span> · <span style="color:var(--macro-carbs)">{mt.cg}g C</span> · <span style="color:var(--macro-fat)">{mt.fg}g F</span>{/if} · <span style="color:var(--macro-calories)">{_mtEnergy.value.toLocaleString()} {_mtEnergy.unit}</span></span>
+              <span class="meal-macro-text text-3 text-sm">{#if $diaryMacroValues === 'percent'}<span style="color:var(--macro-protein)">{mt.p}% P</span> · <span style="color:var(--macro-carbs)">{mt.c}% C</span> · <span style="color:var(--macro-fat)">{mt.f}% F</span>{:else}<span style="color:var(--macro-protein)">{mt.pg}g P</span> · <span style="color:var(--macro-carbs)">{mt.cg}g C</span> · <span style="color:var(--macro-fat)">{mt.fg}g F</span>{/if} · <span style="color:var(--macro-calories)">{_mtEnergy.value.toLocaleString()} {_mtEnergy.unit}</span>{#if mt.grams > 0} · <span title="Total weight">{mt.grams} g</span>{/if}</span>
             </button>
           {/if}
         {/if}
@@ -3413,7 +3417,7 @@
       {/each}
     </div>
     <div class="text-3 text-sm" style="text-align:center;padding:8px 0 4px">
-      {_mealTotalsItems.length} {_mealTotalsItems.length === 1 ? 'item' : 'items'}
+      {_mealTotalsItems.length} {_mealTotalsItems.length === 1 ? 'item' : 'items'}{#if _mealTotalsGrams > 0} · {_mealTotalsGrams} g{/if}
     </div>
   </div>
 </Sheet>

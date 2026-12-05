@@ -154,6 +154,34 @@ export function unitToGrams(unit) {
 }
 
 /**
+ * Total grams in a set of diary items, for the per-meal weight footer.
+ *
+ * Amount is the same one the item row prints: portion x quantity. Mass and
+ * volume units convert through UNIT_TO_G (ml as the water-blanket 1:1 the
+ * rest of the app uses); opaque units ("piece", "slice", custom) cannot be
+ * weighed without per-food data, so they are skipped rather than guessed.
+ * Split recipes weigh their child ingredients; quick-calorie rows have no
+ * weight at all. Returns whole grams (0 when nothing is weighable).
+ */
+export function diaryItemsGrams(items) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let total = 0;
+  for (const it of items) {
+    if (!it || it.type === 'quick_calories') continue;
+    if (Array.isArray(it._splitItems) && it._splitItems.length > 0) {
+      total += diaryItemsGrams(it._splitItems);
+      continue;
+    }
+    const portion = Number(it.portion ?? it.amount ?? 100) || 0;
+    const quantity = Number(it.quantity ?? 1) || 1;
+    const factor = unitToGrams(it.unit || 'g');
+    if (factor == null) continue;
+    total += portion * quantity * factor;
+  }
+  return Math.round(total);
+}
+
+/**
  * alt_units as an array, whatever shape it arrived in. The foods column
  * stores a JSON string. /api/foods parses it, but diary items hydrated from
  * that column (server and Android) carried the raw string, so a household
