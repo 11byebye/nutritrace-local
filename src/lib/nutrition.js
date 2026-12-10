@@ -254,6 +254,23 @@ const Nutrition = {
     return Math.round(n / 10) * 10;
   },
 
+  /** Day total that matches what the diary prints (2026-12-10: the meal
+   *  rows round on their own, so rounding the raw day sum gave a total
+   *  320 + 1000 + 90 = 1410 next to a printed 1420). Group by meal, round
+   *  each meal to 10, then sum, so the day total is exactly the meal column.
+   *  `meal` missing or null counts as meal 0, the same rule Diary uses. */
+  diaryDayKcal(items) {
+    const byMeal = new Map();
+    for (const it of items || []) {
+      const meal = it && it.meal != null ? it.meal : 0;
+      const kcal = (this.calculate(it) || {}).calories || 0;
+      byMeal.set(meal, (byMeal.get(meal) || 0) + kcal);
+    }
+    let total = 0;
+    for (const kcal of byMeal.values()) total += this.roundKcal10(kcal);
+    return total;
+  },
+
   /** Format a kcal value for display in the user's chosen energy unit.
    *  Internal storage is always kcal; this is purely a display-layer
    *  conversion.

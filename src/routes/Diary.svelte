@@ -385,6 +385,9 @@
     ? $currentEntry
     : { items: [], bodyStats: {} };
   $: totals = $diaryTotals || {};
+  // Day total = the printed meal rows added up (2026-12-10). Rounding the
+  // raw sum on its own made the total disagree with the meal column.
+  $: _dayKcal = Nutrition.diaryDayKcal(entry.items);
 
   // Bump the week-strip refetch key whenever the day's rendered totals
   // change so the strip's daily-totals cache stays in sync with what
@@ -520,8 +523,8 @@
   const _protTween = tweened(0, { duration: 400, easing: cubicOut });
   const _carbTween = tweened(0, { duration: 400, easing: cubicOut });
   const _fatTween  = tweened(0, { duration: 400, easing: cubicOut });
-  // Day total: nearest 10 kcal, never a decimal (user 2026-11-20).
-  $: _calTween.set(Nutrition.roundKcal10(totals.calories || 0), { duration: $disableAnimations ? 0 : 500 });
+  // Day total: the meal rows' own 10-kcal steps summed (see _dayKcal).
+  $: _calTween.set(_dayKcal, { duration: $disableAnimations ? 0 : 500 });
   // Animated calorie total formatted for the user's chosen energy unit (kcal/kJ)
   $: _sumEnergy = Nutrition.displayEnergy($_calTween, $energyUnit);
 
@@ -3269,7 +3272,7 @@
 
 <!-- Nutrition Summary Modal -->
 {#if $diaryShowNutritionSummary}
-  {@const _nsTotEnergy = Nutrition.displayEnergy(Nutrition.roundKcal10(totals.calories), $energyUnit)}
+  {@const _nsTotEnergy = Nutrition.displayEnergy(_dayKcal, $energyUnit)}
   <div use:portal class="sheet-backdrop" role="dialog" aria-modal="true"
     on:click={() => { if (!_sheetLock) diaryShowNutritionSummary.set(false); }} use:closeOnBack={() => diaryShowNutritionSummary.set(false)} on:keydown={() => {}}>
     <div class="ns-sheet" on:click|stopPropagation on:keydown={() => {}}>
@@ -3304,7 +3307,7 @@
         <!-- Macro ring -->
         <div class="ns-ring-wrap">
           <MacroRing
-            calories={Nutrition.roundKcal10(totals.calories)}
+            calories={_dayKcal}
             caloriesGoal={caloriesGoalAdjusted}
             fat={totals.fat || 0}
             carbs={totals.carbohydrates || 0}

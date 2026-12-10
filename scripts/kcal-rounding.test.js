@@ -42,19 +42,43 @@ test('Statistics rounds kcal values and shows the goal beside Max', () => {
   );
 });
 
+test('diaryDayKcal sums the printed meal rows (2026-12-10)', () => {
+  // The Dec 9 real case: raw 320 / 1003.75 / 94 → printed 320 / 1000 / 90.
+  const items = [
+    { meal: 0, quantity: 1, nutrition: { calories: 320 } },
+    { meal: 2, quantity: 1, nutrition: { calories: 1003.75 } },
+    { meal: 3, quantity: 1, nutrition: { calories: 94 } },
+  ];
+  assert.equal(Nutrition.diaryDayKcal(items), 1410);
+  // No meal field counts as meal 0, the same rule Diary's rows use.
+  assert.equal(Nutrition.diaryDayKcal([
+    { quantity: 1, nutrition: { calories: 6 } },
+    { meal: 0, quantity: 1, nutrition: { calories: 6 } },
+  ]), 10);
+  assert.equal(Nutrition.diaryDayKcal([]), 0);
+  assert.equal(Nutrition.diaryDayKcal(null), 0);
+});
+
 test('Diary rounds meal and day totals, not single foods', () => {
   const src = read('src/routes/Diary.svelte');
-  assert.match(src, /_calTween\.set\(Nutrition\.roundKcal10\(totals\.calories/, 'day total not rounded');
+  assert.match(src, /_dayKcal = Nutrition\.diaryDayKcal\(entry\.items\)/, 'day total not the meal sum');
+  assert.match(src, /_calTween\.set\(_dayKcal/, 'day gauge not using the meal sum');
   assert.match(src, /const _mealKcal = Nutrition\.roundKcal10\(/, 'meal header total not rounded');
   assert.match(src, /cal: Nutrition\.roundKcal10\(cal\)/, 'meal footer total not rounded');
-  assert.match(src, /displayEnergy\(Nutrition\.roundKcal10\(totals\.calories\)/, 'nutrition summary day total not rounded');
+  assert.match(src, /displayEnergy\(_dayKcal,/, 'nutrition summary day total not the meal sum');
+  assert.match(src, /calories=\{_dayKcal\}/, 'macro ring day total not the meal sum');
   // The single-food row formatter stays an integer of its own.
   assert.match(src, /return Math\.round\(calc\.calories \|\| 0\)/, 'single food kcal changed');
 });
 
-test('Week strip day totals step by 10', () => {
+test('Week strip day totals equal the diary meal column', () => {
   const src = read('src/components/diary/WeekStrip.svelte');
-  assert.match(src, /kcal: Nutrition\.roundKcal10\(totals\.calories/, 'week strip total not rounded');
+  assert.match(src, /kcal: Nutrition\.diaryDayKcal\(items\)/, 'week strip total not the meal sum');
+});
+
+test('Statistics calories per day equal the diary meal column', () => {
+  const src = read('src/routes/Statistics.svelte');
+  assert.match(src, /metric === 'calories'\s*\n\s*\? Nutrition\.diaryDayKcal\(items\)/, 'statistics calories not the meal sum');
 });
 
 test('Foods table floors macros and keeps one decimal on money columns', () => {

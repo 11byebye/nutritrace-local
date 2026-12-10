@@ -394,10 +394,13 @@
                 const totals = Nutrition.sum(items.map(i => Nutrition.calculate(i)));
                 // Derived metrics read a raw nutrient total and convert it;
                 // alcohol_units turns the day's ethanol grams into 4 cl × 40%
-                // drinks (Nutrition.alcoholUnits).
-                let raw = metric === 'alcohol_units'
-                  ? alcoholUnits(totals.alcohol ?? 0)
-                  : (totals[metric] ?? 0);
+                // drinks (Nutrition.alcoholUnits). Energy uses the meal-sum
+                // total so the chart agrees with the diary (2026-12-10).
+                let raw = metric === 'calories'
+                  ? Nutrition.diaryDayKcal(items)
+                  : (metric === 'alcohol_units'
+                    ? alcoholUnits(totals.alcohol ?? 0)
+                    : (totals[metric] ?? 0));
                 if (metric === 'calories' && $energyUnit === 'kJ') raw = Nutrition.kcalToKj(raw);
                 val = statRound(metric, raw);
               }
