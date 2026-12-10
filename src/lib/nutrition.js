@@ -254,6 +254,13 @@ const Nutrition = {
     return Math.round(n / 10) * 10;
   },
 
+  /** One meal's printed total: the raw sum rounded to 10 (user 2026-11-20).
+   *  The header and the footer both call this, so a meal's two kcal figures
+   *  can never disagree. */
+  roundMealKcal(items) {
+    return this.roundKcal10(this.sum((items || []).map(it => this.calculate(it))).calories || 0);
+  },
+
   /** Day total that matches what the diary prints (2026-12-10: the meal
    *  rows round on their own, so rounding the raw day sum gave a total
    *  320 + 1000 + 90 = 1410 next to a printed 1420). Group by meal, round
@@ -263,11 +270,11 @@ const Nutrition = {
     const byMeal = new Map();
     for (const it of items || []) {
       const meal = it && it.meal != null ? it.meal : 0;
-      const kcal = (this.calculate(it) || {}).calories || 0;
-      byMeal.set(meal, (byMeal.get(meal) || 0) + kcal);
+      if (!byMeal.has(meal)) byMeal.set(meal, []);
+      byMeal.get(meal).push(it);
     }
     let total = 0;
-    for (const kcal of byMeal.values()) total += this.roundKcal10(kcal);
+    for (const group of byMeal.values()) total += this.roundMealKcal(group);
     return total;
   },
 

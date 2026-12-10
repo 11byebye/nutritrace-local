@@ -50,6 +50,8 @@ test('diaryDayKcal sums the printed meal rows (2026-12-10)', () => {
     { meal: 3, quantity: 1, nutrition: { calories: 94 } },
   ];
   assert.equal(Nutrition.diaryDayKcal(items), 1410);
+  // Header and footer share roundMealKcal, so a meal never prints two values.
+  assert.equal(Nutrition.roundMealKcal([items[1]]), 1000);
   // No meal field counts as meal 0, the same rule Diary's rows use.
   assert.equal(Nutrition.diaryDayKcal([
     { quantity: 1, nutrition: { calories: 6 } },
@@ -63,7 +65,7 @@ test('Diary rounds meal and day totals, not single foods', () => {
   const src = read('src/routes/Diary.svelte');
   assert.match(src, /_dayKcal = Nutrition\.diaryDayKcal\(entry\.items\)/, 'day total not the meal sum');
   assert.match(src, /_calTween\.set\(_dayKcal/, 'day gauge not using the meal sum');
-  assert.match(src, /const _mealKcal = Nutrition\.roundKcal10\(/, 'meal header total not rounded');
+  assert.match(src, /const _mealKcal = Nutrition\.roundMealKcal\(items\)/, 'meal header total not the shared rounding');
   assert.match(src, /cal: Nutrition\.roundKcal10\(cal\)/, 'meal footer total not rounded');
   assert.match(src, /displayEnergy\(_dayKcal,/, 'nutrition summary day total not the meal sum');
   assert.match(src, /calories=\{_dayKcal\}/, 'macro ring day total not the meal sum');

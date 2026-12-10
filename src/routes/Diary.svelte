@@ -2242,7 +2242,7 @@
             </button>
           {/if}
           {#if items.length > 0 && !$diaryShowMacroSummary}
-            {@const _mealKcal = Nutrition.roundKcal10(items.reduce((s,it) => s + formatKcal(it), 0))}
+            {@const _mealKcal = Nutrition.roundMealKcal(items)}
             {@const _mealEnergy = Nutrition.displayEnergy(_mealKcal, $energyUnit)}
             <span class="meal-kcal text-3 text-sm">
               {_mealEnergy.value.toLocaleString()} {_mealEnergy.unit}
