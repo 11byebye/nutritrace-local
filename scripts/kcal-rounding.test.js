@@ -57,6 +57,11 @@ test('diaryDayKcal sums the printed meal rows (2026-12-10)', () => {
     { quantity: 1, nutrition: { calories: 6 } },
     { meal: 0, quantity: 1, nutrition: { calories: 6 } },
   ]), 10);
+  // A numeric and a string meal id are the same printed meal.
+  assert.equal(Nutrition.diaryDayKcal([
+    { meal: 2, quantity: 1, nutrition: { calories: 315 } },
+    { meal: "2", quantity: 1, nutrition: { calories: 1005 } },
+  ]), 1320);
   assert.equal(Nutrition.diaryDayKcal([]), 0);
   assert.equal(Nutrition.diaryDayKcal(null), 0);
 });

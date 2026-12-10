@@ -269,7 +269,10 @@ const Nutrition = {
   diaryDayKcal(items) {
     const byMeal = new Map();
     for (const it of items || []) {
-      const meal = it && it.meal != null ? it.meal : 0;
+      // String() to match Diary.getMealItems, which treats 2 and "2" as
+      // the same meal; grouping by raw value would split one printed meal
+      // into two separately-rounded buckets.
+      const meal = String(it && it.meal != null ? it.meal : 0);
       if (!byMeal.has(meal)) byMeal.set(meal, []);
       byMeal.get(meal).push(it);
     }
