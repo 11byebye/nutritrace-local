@@ -914,7 +914,9 @@
   // custom ids never match 'calories').
   $: visibleFields = (() => {
     const vis = $visibleNutriments;
-    const base = vis ? NUTRIMENTS.filter(n => vis.includes(n.id)) : NUTRIMENTS.filter(n => n.default);
+    let base = vis ? NUTRIMENTS.filter(n => vis.includes(n.id)) : NUTRIMENTS.filter(n => n.default);
+    const alcohol = NUTRIMENTS.find(n => n.id === 'alcohol');
+    if (alcohol && !base.some(n => n.id === 'alcohol')) base = [...base, alcohol];
     return _applyOrder([...base, ...($customNutriments || [])]);
   })();
 
